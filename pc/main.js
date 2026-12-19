@@ -1,4 +1,5 @@
 const { app, BrowserWindow } = require('electron');
+const path = require('path');
 
 function criarJanela() {
   const w = new BrowserWindow({
@@ -6,7 +7,8 @@ function criarJanela() {
     height: 720,
     backgroundColor: '#16213e',
     autoHideMenuBar: true,
-    title: 'Robo Rumble'
+    title: 'Robo Rumble',
+    icon: path.join(__dirname, 'icon.png')
   });
   w.removeMenu();
   w.loadFile('www/index.html');

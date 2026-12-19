@@ -11,8 +11,8 @@
   "build": {
     "appId": "com.roborumble.game",
     "productName": "Robo Rumble",
-    "files": ["main.js", "www/**/*"],
-    "win": { "target": "nsis" },
+    "files": ["main.js", "icon.png", "www/**/*"],
+    "win": { "target": "nsis", "icon": "icon.ico" },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
