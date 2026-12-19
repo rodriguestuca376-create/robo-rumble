@@ -1,0 +1,23 @@
+ROBO RUMBLE - APP PARA ANDROID
+
+Este projeto empacota o jogo como app Android (arquivo .apk).
+O jogo e as bibliotecas ja estao dentro (pasta www), entao nao
+depende mais de sites externos para o 3D. O modo online ainda
+precisa de internet.
+
+COMO GERAR O APK (sem instalar nada no PC), usando o GitHub:
+1. Crie uma conta gratis em github.com e crie um repositorio novo.
+2. Clique em "uploading an existing file" e envie TODO o conteudo
+   desta pasta (inclusive a pasta oculta .github).
+   Dica: se a pasta .github nao subir, crie o arquivo pelo site em
+   Add file > Create new file, com o nome
+   .github/workflows/build-apk.yml, e cole o conteudo do arquivo.
+3. Abra a aba "Actions", escolha "Gerar APK" e clique em "Run workflow".
+4. Espere uns 5 a 10 minutos. Quando ficar verde, abra a execucao
+   e baixe "RoboRumble-apk" no fim da pagina (vem num zip).
+5. Passe o app-debug.apk para o celular e abra.
+   O Android vai pedir para permitir instalar de fontes desconhecidas.
+
+IPHONE: nao da para gerar app de iPhone assim (precisa de Mac e
+conta de desenvolvedor da Apple). No iPhone, use o link no Safari
+e "Adicionar a Tela de Inicio".
