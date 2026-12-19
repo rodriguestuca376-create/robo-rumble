@@ -1,0 +1,22 @@
+{
+  "name": "robo-rumble-pc",
+  "version": "1.0.0",
+  "description": "Robo Rumble",
+  "author": "Robo Rumble",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.roborumble.game",
+    "productName": "Robo Rumble",
+    "files": ["main.js", "www/**/*"],
+    "win": { "target": "nsis" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "RoboRumble-Setup.exe"
+    }
+  }
+}
