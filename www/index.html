@@ -167,6 +167,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
 #profile .panel{align-items:center;text-align:center}
 #profile .srow{width:100%;text-align:left}
 .warn{background:rgba(255,107,74,.18);border-radius:10px;padding:10px 12px;font-weight:700;font-size:13px;color:#ffd0c4}
+#auth .panel{margin:auto}#auth .seg button{flex:1;font-size:15px;padding:9px 12px}#auth .btns{width:100%}#auth .btn{justify-content:center;text-align:center}
+#auMsg{min-height:1.3em;font-weight:800;margin:0}#auMsg.bad{color:#ffb4a8}#auMsg.ok{color:#c6f5d4}
 .okmsg{background:rgba(62,207,107,.16);border-radius:10px;padding:10px 12px;font-weight:700;font-size:13px;color:#c6f5d4}
 .fileBtn{position:relative;overflow:hidden}
 .fileBtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
@@ -202,6 +204,22 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
     <div class="tb" id="tbJump">PULAR</div>
   </div>
 
+  <section id="auth" class="screen center" hidden>
+    <div class="panel">
+      <h2>Robô Rumble</h2>
+      <p class="sub" id="auSub">Crie sua conta para jogar. O nome é só seu: ninguém mais pode usar o mesmo.</p>
+      <div class="seg" role="group" aria-label="Conta">
+        <button type="button" id="tabCreate" aria-pressed="true">Criar conta</button>
+        <button type="button" id="tabLogin" aria-pressed="false">Entrar</button>
+      </div>
+      <div class="srow"><label class="label" for="auName">Nome</label><input class="fld" id="auName" maxlength="12" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+      <div class="srow"><label class="label" for="auPw">Senha</label><input class="fld" id="auPw" maxlength="24" type="password" autocomplete="current-password"></div>
+      <div class="srow" id="auPw2Row"><label class="label" for="auPw2">Confirmar senha</label><input class="fld" id="auPw2" maxlength="24" type="password" autocomplete="new-password"></div>
+      <div class="btns"><button class="btn" id="auGo" type="button">Criar conta</button></div>
+      <p class="foot" id="auMsg" role="status"></p>
+    </div>
+  </section>
+
   <section id="menu" class="screen">
     <button id="pbar" type="button" aria-label="Editar conta" hidden><span class="av" id="pav"></span><span class="pn"><span id="pname"></span><em class="adm" id="pbadge" hidden>ADM</em><small>Editar conta</small></span></button>
     <div class="hero">
@@ -228,15 +246,16 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
       <h2>Minha conta</h2>
       <div class="av big" id="pfAv"></div>
       <div class="sub" id="pfStats"></div>
-      <div class="srow"><label class="label" for="pfName">Nome no jogo</label><input class="fld" id="pfName" maxlength="12" autocomplete="off"></div>
+      <div class="srow"><label class="label" for="pfName">Nome da conta</label><input class="fld" id="pfName" maxlength="12" autocomplete="off" readonly></div>
       <div class="btns" style="margin-top:0">
         <div class="btn alt fileBtn">Trocar foto<input id="pfFile" type="file" accept="image/*" aria-label="Escolher foto"></div>
         <button class="btn alt" id="pfRemove" type="button">Remover foto</button>
       </div>
-      <div class="okmsg">Seu nome e sua foto ficam salvos neste aparelho. Se você limpar os dados do navegador ou desinstalar o app, eles somem.</div>
+      <div class="okmsg">Sua conta, sua foto e suas vitórias ficam salvos neste aparelho. O nome da conta não pode ser trocado. Se você limpar os dados do navegador ou desinstalar o app, eles somem.</div>
       <div class="btns">
         <button class="btn" id="pfSave" type="button">Salvar</button>
         <button class="btn alt" id="pfBack" type="button">Voltar</button>
+        <button class="btn alt" id="pfLogout" type="button">Sair da conta</button>
       </div>
       <div class="srow" id="admBox">
         <button class="btn alt" id="admOpen" type="button">Modo admin</button>
@@ -303,7 +322,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
       <h2>Jogar online</h2>
       <p class="sub">Crie um grupo com nome e senha e passe para os amigos, ou entre no grupo de alguém. Quem cria é o anfitrião e precisa manter esta aba aberta durante a partida.</p>
       <div class="setrows">
-        <div class="srow"><label class="label" for="onName">Seu nome</label><input class="fld" id="onName" maxlength="12" autocomplete="off"></div>
+        <div class="srow"><label class="label" for="onName">Seu nome (da sua conta)</label><input class="fld" id="onName" maxlength="12" autocomplete="off" readonly></div>
         <div class="srow"><label class="label" for="onGroup">Nome do grupo</label><input class="fld" id="onGroup" maxlength="24" autocomplete="off"></div>
         <div class="srow"><label class="label" for="onPw">Senha</label><input class="fld" id="onPw" maxlength="24" type="password" autocomplete="off"></div>
       </div>
@@ -1515,8 +1534,8 @@ function startRound(){
 }
 
 function showOnly(id){
-  ['menu','howto','settings','pause','end','wheel','online','quick','lobby','install','profile'].forEach(s=>{ $(s).hidden=(s!==id); });
-  G.menuOn=(id==='menu'||id==='howto'||id==='settings'||id==='online'||id==='quick'||id==='lobby');
+  ['menu','howto','settings','pause','end','wheel','online','quick','lobby','install','profile','auth'].forEach(s=>{ $(s).hidden=(s!==id); });
+  G.menuOn=(id==='menu'||id==='howto'||id==='settings'||id==='online'||id==='quick'||id==='lobby'||id==='auth');
   resize();
 }
 function setHud(on){
@@ -2276,7 +2295,7 @@ function quickSlot(mode,n,tries){
     if(NET.peer!==peer) return;
     const c=peer.connect(id,{serialization:'json',reliable:true}); NET.hostConn=c;
     c.on('open',()=>{ c.send({t:'join',pw:'',name:quickName(),color:G.color,did:did(),ac:MAXA.on?MAXA.code:(ADM.on?ADM.code:'')}); });
-    c.on('data',m=>{ if(NET.peer!==peer) return; if(m&&m.t==='deny'&&m.code==='closed'){ gone=true; quickNext(peer,mode,n); return; } clientRecv(m); });
+    c.on('data',m=>{ if(NET.peer!==peer) return; if(m&&m.t==='deny'&&(m.code==='closed'||m.code==='name')){ gone=true; quickNext(peer,mode,n); return; } clientRecv(m); });
     c.on('close',()=>{ if(NET.peer!==peer||gone) return; if(!NET.joined){ gone=true; quickNext(peer,mode,n); } else netFail('O anfitrião saiu.'); });
   });
   peer.on('error',e=>{
@@ -2354,8 +2373,8 @@ function hostRecv(c,m){
       if(isBanned(dv)) return deny('Você foi banido deste grupo.');
       const used=NET.players.map(x=>x.color), want=m.color|0;
       const col=(want>=0&&want<PALETTE.length&&!used.includes(want))?want:PALETTE.findIndex((_,i)=>!used.includes(i));
-      let name=String(m.name||'').replace(/[<>]/g,'').trim().slice(0,12)||'Jogador'; const base=name; let k=2;
-      while(NET.players.some(x=>x.name===name)) name=base.slice(0,9)+' '+(k++);
+      const name=String(m.name||'').replace(/[<>]/g,'').trim().slice(0,12)||'Jogador';
+      if(NET.players.some(x=>nameKey(x.name)===nameKey(name))) return deny('Já tem um jogador usando o nome "'+name+'" nesta sala.','name');
       const pl={id:NET.nextId++,name,color:col,conn:c,adm:!!adm,max:!!max,did:dv}; c._pl=pl; NET.players.push(pl);
       c.send({t:'welcome',id:pl.id,group:NET.group,pub:NET.pub?1:0,mode:NET.mode}); lobbyBroadcast();
     };
@@ -2578,6 +2597,7 @@ const playing=()=>!G.paused&&!G.pmenu&&['countdown','play','roundEnd'].includes(
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT'&&e.code!=='Escape') return;
   if(e.code==='Escape'||e.code==='KeyP'){
+    if(!$('auth').hidden) return;
     if(!$('profile').hidden){ showOnly('menu'); return; }
     if(!$('quick').hidden){ netClose(); showOnly('menu'); return; }
     if(!$('online').hidden){ netClose(); showOnly('menu'); return; }
@@ -2703,9 +2723,9 @@ PALETTE.forEach((p,i)=>{
 });
 $('b1').addEventListener('click',()=>startMatch(1));
 $('b2').addEventListener('click',()=>startMatch(2));
-$('bon').addEventListener('click',()=>{ $('onName').value=ACC.name||SET.pname||''; $('onGroup').value=SET.group||''; $('onPw').value=''; netStatus(''); showOnly('online'); $('onName').focus(); });
+$('bon').addEventListener('click',()=>{ $('onName').value=ACC.name||''; $('onGroup').value=SET.group||''; $('onPw').value=''; netStatus(''); showOnly('online'); $('onName').focus(); });
 function onVals(){
-  const nm=$('onName').value.trim(), group=$('onGroup').value.trim(), pw=$('onPw').value;
+  const nm=String(ACC.name||'').trim(), group=$('onGroup').value.trim(), pw=$('onPw').value;
   SET.pname=nm; SET.group=group; saveSet();
   return {name:(nm||'Jogador').slice(0,12),group,pw};
 }
@@ -2811,6 +2831,7 @@ $('bagain').addEventListener('click',()=>{
 
 /* ---------- perfil (salvo neste aparelho) ---------- */
 const PKEY='robo-rumble-perfil-v1';
+let CUR=null; /* conta logada (chave do nome) */
 let ACC={name:'Jogador',photo:null,color:0,stats:{m:0,w:0,r:0}};
 try{ const p=JSON.parse(localStorage.getItem(PKEY)||'null'); if(p&&typeof p.name==='string'&&p.name){ ACC.name=p.name.slice(0,12); ACC.photo=typeof p.photo==='string'?p.photo:null; if(Number.isInteger(p.color)&&p.color>=0&&p.color<PALETTE.length) ACC.color=p.color; if(p.stats) for(const k of ['m','w','r']) ACC.stats[k]=Math.max(0,p.stats[k]|0); } }catch(e){}
 /* ---------- admin: expulsar, banir e dar título ---------- */
@@ -2944,7 +2965,7 @@ $('xOff').addEventListener('click',()=>{
   renderPbar(); admUI();
 });
 try{ const m0=localStorage.getItem(MKEY); if(m0&&window.crypto&&crypto.subtle) sha(m0).then(h=>{ if(h===MAX_HASH){ MAXA={on:true,code:m0}; ADM.on=true; renderPbar(); } }); }catch(e){}
-function saveAcc(){ try{ localStorage.setItem(PKEY,JSON.stringify(ACC)); }catch(e){} }
+function saveAcc(){ try{ localStorage.setItem(CUR?(PKEY+'-u-'+CUR):PKEY,JSON.stringify(ACC)); }catch(e){} }
 function avatar(el,a){
   el.innerHTML=''; el.style.background='';
   if(a.photo){ const im=document.createElement('img'); im.src=a.photo; im.alt=''; el.appendChild(im); }
@@ -2976,11 +2997,89 @@ $('pfFile').addEventListener('change',e=>{
 });
 $('pfRemove').addEventListener('click',()=>{ pDraft=null; avatar($('pfAv'),{name:$('pfName').value,photo:null}); });
 $('pfSave').addEventListener('click',()=>{
-  const n=$('pfName').value.trim().slice(0,12);
-  if(!n){ $('pfName').focus(); return; }
-  ACC.name=n; ACC.photo=pDraft; saveAcc(); renderPbar(); showOnly('menu'); $('b1').focus();
+  ACC.photo=pDraft; saveAcc(); renderPbar(); showOnly('menu'); $('b1').focus();
 });
 $('pfBack').addEventListener('click',()=>{ showOnly('menu'); $('b1').focus(); });
+
+
+/* ---------- contas: criar conta / entrar (salvas neste aparelho) ---------- */
+const UKEY='robo-rumble-contas-v1', ASKEY='robo-rumble-sessao-v1', pkeyOf=k=>PKEY+'-u-'+k;
+function nameKey(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function getUsers(){ try{ const u=JSON.parse(localStorage.getItem(UKEY)||'{}'); return (u&&typeof u==='object'&&!Array.isArray(u))?u:{}; }catch(e){ return {}; } }
+function setUsers(u){ try{ localStorage.setItem(UKEY,JSON.stringify(u)); return true; }catch(e){ return false; } }
+const nameTaken=k=>!!getUsers()[k]||BOT_NAMES.some(b=>nameKey(b)===k);
+function rndSalt(){ const a=new Uint8Array(16); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<16;i++) a[i]=Math.random()*256; } return Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+async function pwHash(pw,salt){
+  if(window.crypto&&crypto.subtle){
+    try{
+      const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+      const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:60000},k,256);
+      return 'p1:'+Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+    }catch(e){}
+  }
+  let h1=0xdeadbeef,h2=0x41c6ce57; const t=salt+'|'+pw;
+  for(let r=0;r<2000;r++) for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
+  return 'f1:'+(h1>>>0).toString(16)+(h2>>>0).toString(16);
+}
+function applyColor(){ G.color=ACC.color; sw.querySelectorAll('.sw').forEach((x,k)=>x.setAttribute('aria-pressed',k===G.color?'true':'false')); }
+function loadAccount(k){
+  const u=getUsers()[k]; if(!u) return false;
+  CUR=k; ACC={name:u.name,photo:null,color:0,stats:{m:0,w:0,r:0}};
+  try{ const p=JSON.parse(localStorage.getItem(pkeyOf(k))||'null');
+    if(p){ ACC.photo=typeof p.photo==='string'?p.photo:null; if(Number.isInteger(p.color)&&p.color>=0&&p.color<PALETTE.length) ACC.color=p.color; if(p.stats) for(const q of ['m','w','r']) ACC.stats[q]=Math.max(0,p.stats[q]|0); } }catch(e){}
+  try{ localStorage.setItem(ASKEY,k); }catch(e){}
+  applyColor(); renderPbar(); return true;
+}
+let AUM='create', auBusy=false;
+function auMsg(t,cls){ const m=$('auMsg'); m.textContent=t||''; m.className='foot'+(cls?' '+cls:''); }
+function auTab(m){
+  AUM=m; auMsg('');
+  $('tabCreate').setAttribute('aria-pressed',m==='create'?'true':'false'); $('tabLogin').setAttribute('aria-pressed',m==='login'?'true':'false');
+  $('auPw2Row').hidden=(m!=='create'); $('auGo').textContent=m==='create'?'Criar conta':'Entrar';
+  $('auPw').autocomplete=m==='create'?'new-password':'current-password';
+  $('auSub').textContent=m==='create'?'Crie sua conta para jogar. O nome é só seu: ninguém mais pode usar o mesmo.':'Entre com o nome e a senha da sua conta.';
+}
+function showAuth(m){ auTab(m); ['auName','auPw','auPw2'].forEach(i=>{ $(i).value=''; }); showOnly('auth'); $('auName').focus(); }
+function auErr(t,el){ auMsg(t,'bad'); if(el) $(el).focus(); }
+async function doCreate(){
+  const raw=$('auName').value.replace(/[<>]/g,'').replace(/\s+/g,' ').trim(), pw=$('auPw').value, pw2=$('auPw2').value;
+  if(raw.length<3) return auErr('O nome precisa ter pelo menos 3 caracteres.','auName');
+  if(!/^[\p{L}\p{N} ._-]+$/u.test(raw)) return auErr('Use só letras, números, espaço, ponto, traço ou _ no nome.','auName');
+  const k=nameKey(raw);
+  if(nameTaken(k)) return auErr('Já existe um usuário usando esse nome. Escolha outro.','auName');
+  if(pw.length<4) return auErr('A senha precisa ter pelo menos 4 caracteres.','auPw');
+  if(pw!==pw2) return auErr('As senhas não são iguais.','auPw2');
+  const us=getUsers(), first=!Object.keys(us).length, salt=rndSalt();
+  us[k]={name:raw,salt,h:await pwHash(pw,salt),t:Date.now()};
+  if(!setUsers(us)) return auErr('Não consegui salvar a conta neste aparelho.');
+  if(first){ try{ const old=JSON.parse(localStorage.getItem(PKEY)||'null'); if(old&&typeof old==='object'){ old.name=raw; localStorage.setItem(pkeyOf(k),JSON.stringify(old)); } }catch(e){} }
+  loadAccount(k); auDone();
+}
+async function doLogin(){
+  const k=nameKey($('auName').value), pw=$('auPw').value, u=getUsers()[k];
+  if(!k||!pw) return auErr('Digite o nome e a senha.',k?'auPw':'auName');
+  if(!u||(await pwHash(pw,u.salt))!==u.h) return auErr('Nome ou senha incorretos.','auPw');
+  loadAccount(k); auDone();
+}
+function auDone(){ ['auName','auPw','auPw2'].forEach(i=>{ $(i).value=''; }); auMsg(''); showOnly('menu'); $('b1').focus(); }
+$('tabCreate').addEventListener('click',()=>{ auTab('create'); $('auName').focus(); });
+$('tabLogin').addEventListener('click',()=>{ auTab('login'); $('auName').focus(); });
+$('auName').addEventListener('input',()=>{
+  if(AUM!=='create') return;
+  const k=nameKey($('auName').value);
+  if(k&&nameTaken(k)) auMsg('Já existe um usuário usando esse nome.','bad'); else if($('auMsg').classList.contains('bad')) auMsg('');
+});
+$('auGo').addEventListener('click',async()=>{ if(auBusy) return; auBusy=true; try{ await (AUM==='create'?doCreate():doLogin()); }finally{ auBusy=false; } });
+$('auth').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('auGo').click(); } });
+$('pfLogout').addEventListener('click',()=>{
+  netClose(); CUR=null; try{ localStorage.removeItem(ASKEY); }catch(e){}
+  ACC={name:'Jogador',photo:null,color:0,stats:{m:0,w:0,r:0}}; applyColor(); showAuth(Object.keys(getUsers()).length?'login':'create');
+});
+function authBoot(){
+  let k=null; try{ k=localStorage.getItem(ASKEY); }catch(e){}
+  if(k&&loadAccount(k)) return;
+  showAuth(Object.keys(getUsers()).length?'login':'create');
+}
 
 /* ganchos de teste */
 window.__rumble={G,robots,get MAP(){return MAP;},pickMap,respawn,MAPS};
@@ -2988,7 +3087,7 @@ window.__rumble={G,robots,get MAP(){return MAP;},pickMap,respawn,MAPS};
 /* início */
 G.color=ACC.color; sw.querySelectorAll('.sw').forEach((x,k)=>x.setAttribute('aria-pressed',k===G.color?'true':'false'));
 buildMatch(0); startRound(); $('winTxt').textContent=SET.win; applyQuality(); weapUI();
-renderPbar();
+renderPbar(); authBoot();
 requestAnimationFrame(frame);
 })();
 </script>
