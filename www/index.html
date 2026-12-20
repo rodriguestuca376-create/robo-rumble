@@ -886,18 +886,49 @@ function makeNeon(g){
     {D:14,top:(i,w,l)=>{ const t=neonTex(w/4,l/4); return new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.7,roughness:.4}); },
      side:()=>side,sp:[[7,0],[-7,0],[0,7],[0,-7]],ad:26});
 }
-/* 8. Vulcão: anel de rocha com poço de lava no meio */
+/* 8. Vulcão: montanha sólida presa no mar de lava, com a cratera de lava no topo.
+   Quem cai da borda ou dentro da cratera continua morrendo (killY). */
+function volcTex(glow){
+  const V=[]; for(let k=0;k<10;k++){ const pts=[]; let x=Math.random()*256,y=0; pts.push([x,y]); while(y<512){ x+=rnd(-16,16); y+=rnd(22,48); pts.push([x,y]); } V.push(pts); }
+  return V;
+}
 function makeVolcano(g){
   const S=SET.map, R=10*S, r0=3.6*S;
+  /* textura de rocha escura com veios de lava (mapa de cor + mapa de brilho) */
+  const veins=volcTex();
+  const draw=(glow)=>(c,w,h)=>{
+    c.fillStyle=glow?'#000':'#3a2c36'; c.fillRect(0,0,w,h);
+    if(!glow){
+      for(let i=0;i<34;i++){ c.fillStyle='rgba('+(Math.random()<.5?'0,0,0':'130,100,110')+','+rnd(.05,.16)+')'; c.fillRect(0,Math.random()*h,w,rnd(3,22)); }
+      speck(c,w,h,1800,['rgba(0,0,0,.25)','rgba(255,255,255,.07)'],1,4);
+    }
+    c.lineJoin='round';
+    for(const pts of veins){ c.beginPath(); pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));
+      c.strokeStyle=glow?'rgba(255,90,20,.9)':'rgba(20,6,6,.55)'; c.lineWidth=glow?9:11; c.stroke();
+      if(glow){ c.strokeStyle='#ffc060'; c.lineWidth=3; c.stroke(); } }
+  };
+  const rockMat=new THREE.MeshStandardMaterial({map:canvasTex(256,512,draw(false),4,1),emissive:0xffffff,emissiveMap:canvasTex(256,512,draw(true),4,1),emissiveIntensity:.85,roughness:1,side:THREE.DoubleSide});
+  /* deck: anel de rocha onde se luta, com a boca da cratera no meio */
   const sh=new THREE.Shape(); sh.absarc(0,0,R,0,TAU,false); const hole=new THREE.Path(); hole.absarc(0,0,r0,0,TAU,true); sh.holes.push(hole);
   const geo=new THREE.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false,curveSegments:64}); geo.rotateX(-Math.PI/2); geo.translate(0,-1,0);
-  const slab=new THREE.Mesh(geo,[new THREE.MeshStandardMaterial({map:lavaTex(R),roughness:.85}),new THREE.MeshStandardMaterial({color:0x4a3a48,roughness:.9})]);
+  const slab=new THREE.Mesh(geo,[new THREE.MeshStandardMaterial({map:lavaTex(R),roughness:.85}),new THREE.MeshStandardMaterial({color:0x3a2c36,roughness:1})]);
   slab.castShadow=slab.receiveShadow=true; g.add(slab);
-  const wall=new THREE.MeshStandardMaterial({color:0x3a2e3a,roughness:1,side:THREE.DoubleSide});
-  const so=new THREE.Mesh(new THREE.CylinderGeometry(R,R*.55,9,48,1,true),wall); so.position.y=-5.5; g.add(so);
-  const si=new THREE.Mesh(new THREE.CylinderGeometry(r0,r0*.7,9,36,1,true),wall); si.position.y=-5.5; g.add(si);
-  const lava=new THREE.Mesh(new THREE.CircleGeometry(r0*.72,36),new THREE.MeshBasicMaterial({color:0xff6a1a})); lava.rotation.x=-Math.PI/2; lava.position.y=-9.6; g.add(lava);
-  return {R,spawns:circleSpawns((R+r0)/2),ad:32*S,reset(){},update(){ lava.material.color.setHSL(.06,1,.5+Math.sin(G.t*3)*.07); },
+  /* a montanha: desce da borda até o mar de lava e vai alargando, bem íngreme (quem cai não atravessa a rocha) */
+  const prof=[[R,-1],[R*1.02,-3.5],[R*1.06,-6.5],[R*1.12,-9.5],[R*1.2,-12.5],[R*1.32,-16.5]].map(q=>new THREE.Vector2(q[0],q[1]));
+  const mg=new THREE.LatheGeometry(prof,64), pos=mg.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i), th=Math.atan2(z,x), k=Math.min(1,Math.max(0,(-y-1)/4));
+    const f=1+k*(.035*Math.sin(5*th+y*.35)+.025*Math.sin(11*th-y*.22)+.015*Math.sin(23*th+y));
+    pos.setX(i,x*f); pos.setZ(i,z*f);
+  }
+  mg.computeVertexNormals();
+  const mt=new THREE.Mesh(mg,rockMat); mt.castShadow=mt.receiveShadow=true; g.add(mt);
+  /* parede da cratera: reta, até o lago de lava */
+  const ci=new THREE.Mesh(new THREE.CylinderGeometry(r0,r0,8.6,40,1,true),rockMat); ci.position.y=-5.3; g.add(ci);
+  const lava=new THREE.Mesh(new THREE.CircleGeometry(r0,40),new THREE.MeshBasicMaterial({color:0xff6a1a})); lava.rotation.x=-Math.PI/2; lava.position.y=-9.6; g.add(lava);
+  /* brilho de calor na boca da cratera (chato, não atrapalha andar) */
+  const rim=new THREE.Mesh(new THREE.RingGeometry(r0-.05,r0+.9,48),new THREE.MeshBasicMaterial({color:0xff7a2a,transparent:true,opacity:.5,depthWrite:false})); rim.rotation.x=-Math.PI/2; rim.position.y=.03; g.add(rim);
+  return {R,spawns:circleSpawns((R+r0)/2),ad:32*S,reset(){},update(){ lava.material.color.setHSL(.06,1,.5+Math.sin(G.t*3)*.07); rim.material.opacity=.42+Math.sin(G.t*3)*.12; },
     solid:(x,z)=>{ const d=x*x+z*z; return d>(r0-.25)*(r0-.25)&&d<(R+.25)*(R+.25); }};
 }
 
@@ -1278,7 +1309,9 @@ function makeRobot(color){
   const ak=new THREE.Group(); ak.add(box(.12,.16,.55,gunM,0,-.7,.35)); ak.add(box(.05,.05,.5,gunD,0,-.68,.85)); ak.add(box(.1,.14,.3,wood,0,-.72,-.1)); ak.add(box(.11,.1,.3,wood,0,-.7,.62)); const mg=box(.08,.28,.12,gunD,0,-.9,.4); mg.rotation.x=.3; ak.add(mg);
   const gl=new THREE.Group(); gl.add(box(.1,.14,.34,gunD,0,-.7,.2)); gl.add(box(.09,.2,.1,gunD,0,-.82,.08));
   const sg=new THREE.Group(); sg.add(box(.1,.12,.9,gunM,0,-.7,.45)); sg.add(box(.13,.1,.3,wood,0,-.72,.6)); sg.add(box(.1,.16,.3,wood,0,-.72,-.05));
-  [hm,bl,bb,kt,ak,gl,sg].forEach(w=>{ w.visible=false; w.position.y=0.32; arms[1].fore.add(w); });
+  /* cada arma fica num pivô na mão, para as armas de fogo poderem apontar sempre para a frente */
+  const wp={};
+  [['hammer',hm],['blaster',bl],['bomb',bb],['katana',kt],['ak47',ak],['glock',gl],['shotgun',sg]].forEach(([k,w])=>{ const pv=new THREE.Group(); pv.position.y=-0.36; pv.visible=false; w.position.y=0.68; pv.add(w); arms[1].fore.add(pv); wp[k]=pv; });
   const legs=[];
   for(const s of [-1,1]){
     const p=new THREE.Group(); p.position.set(s*0.22,0.62-0.7,0);
@@ -1293,7 +1326,7 @@ function makeRobot(color){
   marker.rotation.x=Math.PI; marker.position.y=3; root.add(marker);
   const stars=new THREE.Group(); stars.position.y=2.45; stars.visible=false; root.add(stars);
   for(let i=0;i<3;i++){ const s=new THREE.Mesh(new THREE.OctahedronGeometry(.12),new THREE.MeshBasicMaterial({color:0xffd23f})); const a=i*TAU/3; s.position.set(Math.cos(a)*.55,0,Math.sin(a)*.55); stars.add(s); }
-  return {root,body,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],main,marker,stars,wpn:{hammer:hm,blaster:bl,bomb:bb,katana:kt,ak47:ak,glock:gl,shotgun:sg}};
+  return {root,body,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],main,marker,stars,wpn:wp};
 }
 
 /* ---------- jogo ---------- */
@@ -1974,7 +2007,7 @@ function animRobot(r,dt,t){
   }
   if(sp<.5&&!r.stun&&!r.grabbing&&!r.cheer&&r.punchT<=0){ aL+=Math.sin(t*2.2+sd)*.08; aR-=Math.sin(t*2.2+sd)*.08; }
   const gun=r.wpn==='ak47'||r.wpn==='glock'||r.wpn==='shotgun'||r.wpn==='blaster';
-  if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) aR=-.25-(r.punchT>0?.45*Math.sin((1-r.punchT/.28)*Math.PI):0); else if(r.punchT<=0) aR=-.7; }
+  if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) aR=-1.25-(r.punchT>0?.22*Math.sin((1-r.punchT/.28)*Math.PI):0); else if(r.punchT<=0) aR=-.7; }
   /* ---- joelhos e cotovelos ---- */
   const amp=Math.min(1,sp/4)*(1-L)*(1-air), cph=Math.cos(r.phase);
   let kL=.12+Math.max(0,-cph)*.95*amp, kR=.12+Math.max(0,cph)*.95*amp;
@@ -2002,7 +2035,7 @@ function animRobot(r,dt,t){
     const q=1-r.lowT/.38, sw=Math.sin(Math.min(1,q/.75)*Math.PI);
     kR=1.5*Math.max(0,1-Math.abs(q-.18)/.18)+.1; kL=.9*sw+.1; eL=-1.2*sw-.3; eR=-1.2*sw-.3;
   }
-  if(r.wpn&&!r.cheer&&!r.grabbing&&r.punchT<=0){ eR=(r.wpn==='ak47'||r.wpn==='glock'||r.wpn==='shotgun'||r.wpn==='blaster')?-1.0:-.6; }
+  if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) eR=-.35; else if(r.punchT<=0) eR=-.6; }
   if(L>0){
     kL+=L*(.5+.45*Math.sin(t*12+sd)); kR+=L*(.5+.45*Math.sin(t*11+sd+2));
     eL-=L*(.7+.6*Math.sin(t*10+sd)); eR-=L*(.7+.6*Math.sin(t*9+sd+1));
@@ -2014,6 +2047,9 @@ function animRobot(r,dt,t){
   p.armL.fore.rotation.x=clamp(J[2],-2.4,0); p.armR.fore.rotation.x=clamp(J[3],-2.4,0);
   p.legL.rotation.x=lL; p.legR.rotation.x=lR;
   p.armL.rotation.x=aL; p.armR.rotation.x=aR;
+  /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
+  const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
+  for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):0;
   p.armL.rotation.z=.12+spread+L*.5*Math.sin(t*10+sd); p.armR.rotation.z=-.12-spread-L*.5*Math.cos(t*10+sd);
   const f=r.face, vf=r.vel.x*Math.sin(f)+r.vel.z*Math.cos(f), vr=r.vel.x*Math.cos(f)-r.vel.z*Math.sin(f);
   p.body.rotation.x=r.tum+(1-lie)*(clamp(vf*.05,-.4,.4)+L*Math.sin(t*9+sd)*.28-(r.stun>0&&!r.down?.25:0))+lean;
