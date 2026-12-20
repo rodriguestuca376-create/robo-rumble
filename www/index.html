@@ -2837,13 +2837,6 @@ function admOK(){ return MAXA.on&&!G.attract&&(!G.net||G.net==='host')&&!!robots
 function admFlag(k,r){ return !!ADMX[k]&&r===robots[G.me]&&admOK(); }
 function admSpot(){ for(let i=0;i<80;i++){ const a=MAP.ad*.4, x=rnd(-a,a), z=rnd(-a,a); if(MAP.solid(x,z)&&(!MAP.safe||MAP.safe(x,z))) return [x,z]; } return [0,0]; }
 function admGive(k){ const r=robots[G.me]; if(!admOK()||!r||!r.alive||!WDEF[k]) return; r.wpn=k; r.ammo=WDEF[k].ammo; pop(WDEF[k].n+'!',r,r.css); sfx('pick'); updateScores(); }
-function admMap(i){
-  if(!admOK()||!['countdown','play','roundEnd'].includes(G.state)) return;
-  pickMapNet(i); respawn(); G.matchWinner=null; G.state='countdown'; G.timer=3.6; G.lastN=-1;
-}
-function admRivals(){ robots.forEach(o=>{ if(o!==robots[G.me]&&o.alive) o.hits=HITS; }); updateScores(); }
-function admClear(){ const r=robots[G.me]; if(r){ r.hits=0; updateScores(); } }
-function admKO(){ if(!admOK()||G.state!=='play') return; robots.forEach(o=>{ if(o!==robots[G.me]&&o.alive) eliminate(o); }); }
 function fillMax(){
   const box=$('maxBox'), body=$('maxBody'); body.innerHTML='';
   const ok=MAXA.on&&!G.attract&&!!robots[G.me]; box.hidden=!ok; if(!ok) return;
@@ -2856,10 +2849,6 @@ function fillMax(){
     });
     const wp=sec('Pegar arma (teclas 1 a 7 durante a partida)');
     WKEYS.forEach((k,i)=>wp.appendChild(btn((i+1)+' '+WDEF[k].n,()=>admGive(k))));
-    const ac=sec('Ações');
-    ac.appendChild(btn('Rivais com 5 golpes',admRivals)); ac.appendChild(btn('Zerar meus golpes',admClear)); ac.appendChild(btn('Nocautear rivais',()=>{ admKO(); setPaused(false); grabMouse(); }));
-    const mp=sec('Trocar de mapa agora');
-    MAPS.forEach((m,i)=>mp.appendChild(btn(m.name,()=>{ admMap(i); setPaused(false); grabMouse(); })));
   }
   if(G.net==='host') renderPerms(sec('Permissões dos ADM'));
   if(!body.children.length) body.textContent='Os poderes só valem offline ou como anfitrião. Use a lista de jogadores para moderar.';
