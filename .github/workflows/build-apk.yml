@@ -15,6 +15,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Preparar o app (abre a versão online, com cópia local de reserva)
+        run: |
+          mkdir appwww && cp -r www/* appwww/
+          mv appwww/index.html appwww/game.html && cp app/index.html appwww/index.html
+          sed -i 's#"webDir": "www"#"webDir": "appwww"#' capacitor.config.json
       - name: Instalar dependencias
         run: npm install
       - name: Criar projeto Android

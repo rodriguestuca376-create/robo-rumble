@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'www/**'
+      - 'app/**'
       - 'pc/**'
       - '.github/workflows/build-exe.yml'
 jobs:
@@ -18,8 +19,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Copiar o jogo para a pasta do app de PC
-        run: mkdir -p pc/www && cp -r www/* pc/www/
+      - name: Copiar o jogo para a pasta do app de PC (abre a versão online, com cópia local)
+        run: |
+          mkdir -p pc/www && cp -r www/* pc/www/
+          mv pc/www/index.html pc/www/game.html && cp app/index.html pc/www/index.html
       - name: Instalar dependencias
         run: cd pc && npm install
       - name: Gerar instalador

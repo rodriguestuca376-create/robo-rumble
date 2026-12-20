@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Robô Rumble</title>
+<style>html,body{margin:0;height:100%;background:#16213e;color:#fff;font:600 18px system-ui,sans-serif}body{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}small{opacity:.6;font-weight:500;font-size:13px}</style></head>
+<body><div>Carregando Robô Rumble…</div><small id="s">Buscando a versão mais nova</small>
+<script>
+/* Abre sempre a versão mais nova do jogo (publicada no GitHub Pages).
+   Se estiver sem internet ou o site não responder, abre a cópia que veio dentro do app. */
+var LIVE='https://rodriguestuca376-create.github.io/robo-rumble/';
+var done=false;
+function local(){ if(done) return; done=true; document.getElementById('s').textContent='Sem conexão: abrindo a versão salva no aparelho'; location.replace('game.html'); }
+function live(){ if(done) return; done=true; location.replace(LIVE); }
+setTimeout(local,4500);
+try{
+  var ctl=('AbortController' in window)?new AbortController():null;
+  fetch(LIVE+'three.min.js?t='+Date.now(),{method:'HEAD',cache:'no-store',signal:ctl?ctl.signal:undefined})
+    .then(function(r){ if(r.ok) live(); else local(); })
+    .catch(local);
+}catch(e){ local(); }
+</script></body></html>
