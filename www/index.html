@@ -2073,7 +2073,7 @@ function phBalance(r,dt){
   ph.bx=clamp(ph.bx+ph.wx*dt,-1.45,1.45); ph.bz=clamp(ph.bz+ph.wz*dt,-1.45,1.45);
   if(standing){
     /* cambaleia: dá passos na direção em que está pendendo */
-    if(r.stun>0||ph.g<.8){ const k=Math.hypot(ph.bx,ph.bz); if(k>.12){ r.vel.x+=(sf*ph.bx-cf*ph.bz)*12*dt; r.vel.z+=(cf*ph.bx+sf*ph.bz)*12*dt; } }
+    if(r.stun>0||ph.g<.8){ const k=Math.hypot(ph.bx,ph.bz); if(k>.12){ r.vel.x+=(sf*ph.bx-cf*ph.bz)*5*dt; r.vel.z+=(cf*ph.bx+sf*ph.bz)*5*dt; } }
     if(Math.abs(ph.bx)>.8||Math.abs(ph.bz)>.8) phTopple(r);
   }
 }
