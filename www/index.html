@@ -1214,7 +1214,7 @@ function obsCollide(r){
     const vn=r.vel.x*wx+r.vel.z*wz;
     if(vn<0){
       if(o.hp&&-vn>(o.k==='glass'?7.5:10)){ obsHurt(o,o.hp); r.vel.x*=.75; r.vel.z*=.75; }
-      else { r.vel.x-=vn*wx; r.vel.z-=vn*wz; }
+      else { const e=-vn>5?1.3:1; r.vel.x-=vn*wx*e; r.vel.z-=vn*wz*e; if(-vn>5) phPush(r,-vn*e*wx,-vn*e*wz,-.05,.5); }
     }
   }
 }
@@ -1411,7 +1411,7 @@ function buildMatch(h,spec){
     if(sp.adm){ const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:admTex(!!sp.max),transparent:true,depthTest:false})); spr.scale.set(sp.max?1.9:1.5,.56,1); spr.position.y=3.75; spr.renderOrder=10; parts.root.add(spr); }
     scene.add(parts.root);
     robots.push({idx:i,name:sp.name,css:pal.css,human,remote:!!sp.remote,uid:sp.id,adm:!!sp.adm,max:!!sp.max,net:{x:0,z:0,held:0,latch:0},gone:false,tp:null,tface:0,first:false,
-      parts,root:parts.root,pos:new THREE.Vector3(),vel:new THREE.Vector3(),face:0,onGround:true,alive:true,
+      parts,root:parts.root,ph:phNew(),lieS:-1,pos:new THREE.Vector3(),vel:new THREE.Vector3(),face:0,onGround:true,alive:true,
       hits:0,stun:0,punchCd:0,punchT:0,headCd:0,headT:0,kickCd:0,kickT:0,down:false,tum:0,tw:0,
       grabCd:0,grabbing:null,grabbedBy:null,struggle:0,grabTime:0,hitFlash:0,barCd:0,wins:0,
       input:{x:0,z:0,jump:false,punch:false,grab:false,head:false,kick:false,dash:false},prevJump:false,prevPunch:false,prevHead:false,prevKick:false,prevDash:false,dashCd:0,dashT:0,
@@ -1519,7 +1519,7 @@ function respawn(){
     r.face=Math.atan2(-s[0],-s[1]);
     r.alive=true; r.stun=0; r.grabbing=null; r.grabbedBy=null; r.root.visible=true; r.limp=0; r.cheer=false; r.onGround=true;
     r.punchCd=0; r.grabCd=0; r.barCd=0; r.hitFlash=0; r.hits=0; r.prevJump=r.prevPunch=r.prevHead=r.prevKick=false; r.ai.target=null;
-    r.headCd=0; r.headT=0; r.kickCd=0; r.kickT=0; r.down=false; r.tum=0; r.tw=0; r.dashCd=0; r.dashT=0; r.prevDash=false;
+    r.headCd=0; r.headT=0; r.kickCd=0; r.kickT=0; r.down=false; r.tum=0; r.tw=0; r.dashCd=0; r.dashT=0; r.prevDash=false; r.ph=phNew(); r.lieS=-1;
     r.wpn=null; r.ammo=0; r.lowT=0; r.lowCd=0; r.lowHit=false; r.prevLow=false; r.punchT=0; r.squash=0; r.impact=0; r.struggle=0; r.grabTime=0; r.jbuf=0; r.coy=0; r.net.latch=0;
     if(r.gone){ r.alive=false; r.root.visible=false; }
   });
@@ -1580,8 +1580,10 @@ function burst(p,color,n){
 /* lança o robô pelo ar com giro; "down" = cai no chão nocauteado */
 function knock(o,fx,fz,s,u,st,down){
   if(admFlag('god',o)) return;
+  const ovx=o.vel.x, ovz=o.vel.z;
   o.dashT=0; o.lowT=0; o.lowHit=false;
   o.vel.x=fx*s; o.vel.z=fz*s; o.vel.y=Math.max(o.vel.y,u);
+  phPush(o,o.vel.x-ovx,o.vel.z-ovz,.34*(.7+Math.random()*.9)*(1+Math.min(1.6,o.stun*1.4)));   /* a força e a direção do golpe viram impulso no corpo e nos membros */
   o.stun=Math.max(o.stun,st); o.onGround=false; if(down) o.down=true;
   const fd=fx*Math.sin(o.face)+fz*Math.cos(o.face);
   o.tw=fd*s*(down?.8:.15);
@@ -1690,7 +1692,7 @@ function doDash(r,ix,iz,m){
 function tryGrab(r){
   const fx=Math.sin(r.face), fz=Math.cos(r.face); let best=null,bd=1e9;
   for(const o of robots){
-    if(o===r||!o.alive||o.grabbedBy||o.grabbing||o.hits<HITS||admFlag('god',o)) continue;
+    if(o===r||!o.alive||o.grabbedBy||o.grabbing||(o.hits<HITS&&!(o.down&&o.onGround))||admFlag('god',o)) continue;
     const dx=o.pos.x-r.pos.x, dz=o.pos.z-r.pos.z, d=Math.hypot(dx,dz)||1e-6;
     if(d>1.4||Math.abs(o.pos.y-r.pos.y)>1||(dx*fx+dz*fz)/d<.2) continue;
     if(d<bd){bd=d;best=o;}
@@ -1908,6 +1910,10 @@ function think(r,dt){
 
 /* ---------- passo da simulação ---------- */
 function stepRobot(r,dt,canAct){
+  stepRobot0(r,dt,canAct);
+  if(r.alive) phBalance(r,dt);
+}
+function stepRobot0(r,dt,canAct){
   if(!r.alive){ r.vel.y-=24*dt; r.pos.addScaledVector(r.vel,dt); if(r.pos.y<(MAP.killY||-16)) r.root.visible=false; return; }
   r.stun=Math.max(0,r.stun-dt); r.punchCd-=dt; r.punchT=Math.max(0,r.punchT-dt); r.hitFlash=Math.max(0,r.hitFlash-dt);
   r.headCd-=dt; r.headT=Math.max(0,r.headT-dt); r.kickCd-=dt; r.dashCd-=dt; r.lowCd-=dt;
@@ -1984,6 +1990,8 @@ function stepRobot(r,dt,canAct){
     r.tum=wrapPi(r.tum); r.tw=0;
     if(r.impact>5){ r.squash=Math.min(.35,r.impact*.025); burst(r.pos,0xe8f4ff,3); }
     if(r.kickT>0){ r.kickT=0; r.stun=Math.max(r.stun,.75); r.down=true; r.vel.x*=.2; r.vel.z*=.2; }
+    if(r.down) r.lieS=r.tum>.2?1:-1;
+    if(r.ph&&r.impact>4){ const k=Math.min(2.5,r.impact*.07); r.ph.wx+=(Math.random()-.5)*k; r.ph.wz+=(Math.random()-.5)*k; }
   }
   if(r.onGround&&MAP.push) MAP.push(r,dt);
   if(OBS.length) obsCollide(r);
@@ -1993,19 +2001,137 @@ function stepRobot(r,dt,canAct){
     else eliminate(r);
   }
 }
+/* ================= física dos personagens =================
+   Equilíbrio: o tronco é um pêndulo invertido (gravidade tenta derrubar, os "músculos" seguram com força limitada).
+   Membros: juntas com mola, amortecimento, inércia e gravidade; reagem à aceleração do corpo, à rotação e aos impactos.
+   Impactos viram impulsos (força e direção). Perdeu o equilíbrio = cai de verdade; depois levanta. */
+const PHG=24, PHH=1.1, GETUP=.9;
+/* juntas: 0 ombroE x, 1 ombroE z, 2 ombroD x, 3 ombroD z, 4 cotoveloE, 5 cotoveloD, 6 quadrilE, 7 quadrilD, 8 joelhoE, 9 joelhoD, 10 cabeça x, 11 cabeça z */
+const PJ_L=[.75,.75,.75,.75,.6,.6,.7,.7,.6,.6,.5,.5];
+const PJ_MIN=[-3.2,-1.9,-3.2,-1.9,-2.4,-2.4,-1.8,-1.8,0,0,-.9,-.7];
+const PJ_MAX=[1.6,1.9,1.6,1.9,0,0,1.5,1.5,2.4,2.4,.9,.7];
+const PJ_KP=[380,300,380,300,300,300,420,420,380,380,260,220];
+const PJ_ROLL=[0,1,0,1,0,0,0,0,0,0,0,1];
+function phNew(){
+  return {bx:0,bz:0,wx:0,wz:0,g:1,gu:0,sc:0,tbx:0,tbz:0,pvx:0,pvz:0,wasDown:false,ready:false,
+    a:new Float32Array(12),w:new Float32Array(12),tg:new Float32Array(12),st:new Float32Array(12),pw:new Float32Array(10),
+    lx:0,ly:0,lz:0,vx:0,vy:0,vz:0,ax:0,ay:0,az:0,P:0,R:0,wP:0,wR:0};
+}
+/* os membros ficam para trás quando o corpo leva um tranco */
+function phLimbKick(ph,df,dr){
+  for(let i=0;i<12;i++){
+    const j=.7+Math.random()*.6, l=PJ_L[i];
+    ph.w[i]+=clamp(i===10?-df/l*.35*j:(i===11?dr/l*.35*j:(PJ_ROLL[i]?-dr/l*.5*j:df/l*.5*j)),-9,9);
+  }
+}
+/* impulso no corpo: dv = variação de velocidade; kt = quanto inclina o tronco; kl = quanto joga os membros */
+function phPush(o,dvx,dvz,kt,kl){
+  const ph=o.ph; if(!ph) return;
+  const sf=Math.sin(o.face), cf=Math.cos(o.face), df=dvx*sf+dvz*cf, dr=dvx*cf-dvz*sf;
+  ph.wx=clamp(ph.wx+df*kt,-9,9); ph.wz=clamp(ph.wz-dr*kt,-9,9);
+  phLimbKick(ph,df*(kl==null?.5:kl)/.5,dr*(kl==null?.5:kl)/.5);
+  if(G.net==='host') G.evq.push(['k',o.idx,+df.toFixed(1),+dr.toFixed(1)]);
+}
+/* empurrão entre robôs que se esbarram */
+function phShove(a,b,nx,nz,q){
+  if(!a.ph||!b.ph||a.ph.sc>0||b.ph.sc>0||q<1.2) return;
+  a.ph.sc=b.ph.sc=.18;
+  phPush(b,nx*q*.55,nz*q*.55,.1);
+  phPush(a,-nx*q*.3,-nz*q*.3,.1);
+}
+function phTopple(r){
+  const ph=r.ph, fwd=Math.abs(ph.bx)>=Math.abs(ph.bz)?ph.bx>0:Math.random()<.5;
+  r.lieS=fwd?1:-1; r.down=true; r.stun=Math.max(r.stun,1.1+Math.min(.6,Math.hypot(ph.bx,ph.bz)*.4));
+  r.tum=clamp(ph.bx,-1.3,1.3); ph.bx=ph.bz=ph.wx=ph.wz=0;
+  burst(r.pos,0xe8f4ff,3); sfx('head');
+}
+/* equilíbrio do corpo (roda no anfitrião / offline; os clientes recebem o resultado) */
+function phBalance(r,dt){
+  const ph=r.ph; if(!ph||dt<=0) return; dt=Math.min(dt,.034);
+  const sf=Math.sin(r.face), cf=Math.cos(r.face);
+  const ax=(r.vel.x-ph.pvx)/dt, az=(r.vel.z-ph.pvz)/dt; ph.pvx=r.vel.x; ph.pvz=r.vel.z;
+  const af=clamp(ax*sf+az*cf,-40,40), ar=clamp(ax*cf-az*sf,-40,40);
+  const vf=r.vel.x*sf+r.vel.z*cf, vr=r.vel.x*cf-r.vel.z*sf, sp=Math.hypot(r.vel.x,r.vel.z);
+  const standing=r.alive&&r.onGround&&!r.down&&!r.grabbedBy;
+  if(ph.wasDown&&!r.down&&r.alive){ ph.gu=GETUP; ph.wx+=(r.lieS>0?-1:1)*.9; }   /* levantando: balança ao ficar em pé */
+  ph.wasDown=r.down; if(ph.sc>0) ph.sc-=dt;
+  let s=1;
+  if(standing){
+    if(r.stun>0) s=.52; else if(r.kickT>0||r.lowT>0||r.headT>0) s=.75;
+    if(MAP&&MAP.ice) s*=.8;
+    if(ph.gu>0){ ph.gu-=dt; s=Math.min(s,.42+.58*(1-Math.max(0,ph.gu)/GETUP)); }
+  }
+  ph.g+=(s-ph.g)*Math.min(1,dt*10);
+  let kp,kd,gt=0,tx=0,tz=0;
+  if(standing){ kp=62*ph.g; kd=5.2*ph.g+.7; gt=PHG/PHH; tx=clamp(vf*.022,-.18,.18); tz=-clamp(vr*.022,-.18,.18); }
+  else if(!r.alive||r.down||r.grabbedBy){ kp=34; kd=7; }
+  else { kp=16; kd=2.2; }
+  const t=G.t, nz=.6*(standing?(.8+.6*sp)*(.4+.6*ph.g):1.2)*(Math.sin(t*3.1+r.seed*3)+Math.sin(t*5.3+r.seed*7));
+  const qx=gt*Math.sin(ph.bx)-kp*(ph.bx-tx)-kd*ph.wx-.07*af/PHH*Math.cos(ph.bx)+nz;
+  const qz=gt*Math.sin(ph.bz)-kp*(ph.bz-tz)-kd*ph.wz+.07*ar/PHH*Math.cos(ph.bz)+nz*.7*Math.cos(t*2.3+r.seed);
+  ph.wx=clamp(ph.wx+qx*dt,-9,9); ph.wz=clamp(ph.wz+qz*dt,-9,9);
+  ph.bx=clamp(ph.bx+ph.wx*dt,-1.45,1.45); ph.bz=clamp(ph.bz+ph.wz*dt,-1.45,1.45);
+  if(standing){
+    /* cambaleia: dá passos na direção em que está pendendo */
+    if(r.stun>0||ph.g<.8){ const k=Math.hypot(ph.bx,ph.bz); if(k>.12){ r.vel.x+=(sf*ph.bx-cf*ph.bz)*12*dt; r.vel.z+=(cf*ph.bx+sf*ph.bz)*12*dt; } }
+    if(Math.abs(ph.bx)>.8||Math.abs(ph.bz)>.8) phTopple(r);
+  }
+}
+/* membros: roda em todo aparelho, a cada quadro (efeito visual da física) */
+function phLimbs(r,dt,lie){
+  const ph=r.ph, a=ph.a, w=ph.w, tg=ph.tg, st=ph.st, p=r.parts;
+  const P=p.body.rotation.x, R=p.body.rotation.z;
+  if(!ph.ready){ for(let i=0;i<12;i++){ a[i]=tg[i]; w[i]=0; } ph.lx=r.pos.x; ph.ly=r.pos.y; ph.lz=r.pos.z; ph.P=P; ph.R=R; ph.ready=true; }
+  if(dt>0){
+    const px=r.pos.x, py=r.pos.y, pz=r.pos.z;
+    if(Math.abs(px-ph.lx)+Math.abs(py-ph.ly)+Math.abs(pz-ph.lz)>3){ ph.lx=px; ph.ly=py; ph.lz=pz; ph.vx=ph.vy=ph.vz=ph.ax=ph.ay=ph.az=0; }
+    const k=Math.min(1,dt*16), kk=Math.min(1,dt*10);
+    const nvx=ph.vx+((px-ph.lx)/dt-ph.vx)*k, nvy=ph.vy+((py-ph.ly)/dt-ph.vy)*k, nvz=ph.vz+((pz-ph.lz)/dt-ph.vz)*k;
+    ph.ax+=((nvx-ph.vx)/dt-ph.ax)*kk; ph.ay+=((nvy-ph.vy)/dt-ph.ay)*kk; ph.az+=((nvz-ph.vz)/dt-ph.az)*kk;
+    ph.vx=nvx; ph.vy=nvy; ph.vz=nvz; ph.lx=px; ph.ly=py; ph.lz=pz;
+    const sf=Math.sin(r.face), cf=Math.cos(r.face);
+    const af=clamp(ph.ax*sf+ph.az*cf,-40,40), ar=clamp(ph.ax*cf-ph.az*sf,-40,40);
+    const ge=clamp(PHG+ph.ay,0,60)*(1-.8*lie);   /* em queda livre os membros flutuam; na aterrissagem pesam */
+    /* o referencial do corpo girou: os membros ficam para trás */
+    let dP=0,dR=0;
+    if(Math.abs(P-ph.P)<1&&Math.abs(R-ph.R)<1){ const wP=(P-ph.P)/dt, wR=(R-ph.R)/dt; dP=clamp(wP-ph.wP,-9,9); dR=clamp(wR-ph.wR,-9,9); ph.wP=wP; ph.wR=wR; } else { ph.wP=ph.wR=0; }
+    ph.P=P; ph.R=R;
+    for(let i=0;i<12;i++) w[i]-=PJ_ROLL[i]?dR:dP;
+    const n=Math.max(1,Math.ceil(dt/.008)), h=dt/n, t=G.t, sd=r.seed, pw=ph.pw;
+    const nzG=(r.grabbedBy?1:0)+(r.stun>0?.35:0)+(r.alive?0:.3);   /* se debatendo */
+    for(let q=0;q<n;q++){
+      pw[0]=P+a[0]; pw[1]=R+a[1]; pw[2]=P+a[2]; pw[3]=R+a[3]; pw[4]=P+a[0]+a[4]; pw[5]=P+a[2]+a[5]; pw[6]=P+a[6]; pw[7]=P+a[7]; pw[8]=P+a[6]+a[8]; pw[9]=P+a[7]+a[9];
+      for(let i=0;i<12;i++){
+        const l=PJ_L[i]; let acc;
+        if(i<10){ const z=pw[i]; acc=-(ge/l)*Math.sin(z)+(PJ_ROLL[i]?-(ar/l)*Math.cos(z):(af/l)*Math.cos(z)); }
+        else if(i===10) acc=-af/l*.6; else acc=ar/l*.6;
+        acc+=PJ_KP[i]*st[i]*(tg[i]-a[i])-(2*.72*Math.sqrt(PJ_KP[i])*st[i]+1.3)*w[i];
+        if(nzG>0) acc+=nzG*14*(Math.sin(t*(9+i*1.3)+sd*(i+1))+Math.sin(t*(13+i*.7)+sd*2));
+        w[i]+=acc*h; a[i]+=w[i]*h;
+        if(a[i]<PJ_MIN[i]){ a[i]=PJ_MIN[i]; if(w[i]<0) w[i]*=-.25; } else if(a[i]>PJ_MAX[i]){ a[i]=PJ_MAX[i]; if(w[i]>0) w[i]*=-.25; }
+      }
+    }
+  }
+  p.armL.rotation.x=a[0]; p.armL.rotation.z=a[1]; p.armR.rotation.x=a[2]; p.armR.rotation.z=a[3];
+  p.armL.fore.rotation.x=a[4]; p.armR.fore.rotation.x=a[5];
+  p.legL.rotation.x=a[6]; p.legR.rotation.x=a[7]; p.legL.shin.rotation.x=a[8]; p.legR.shin.rotation.x=a[9];
+  p.head.rotation.x=a[10]; p.head.rotation.z=a[11];
+}
+
 function animRobot(r,dt,t){
-  const p=r.parts, sp=Math.hypot(r.vel.x,r.vel.z);
+  const p=r.parts, sp=Math.hypot(r.vel.x,r.vel.z), ph=r.ph;
   const floppy=(r.stun>0||r.grabbedBy||!r.alive);
   r.limp+=((floppy?1:0)-r.limp)*Math.min(1,dt*10);
   if(!r.alive||(floppy&&!r.onGround&&!r.grabbedBy)) r.tum+=r.tw*dt;
-  else { const target=(r.down&&r.stun>0&&r.onGround)?-1.5:0; r.tum+=(target-r.tum)*Math.min(1,dt*(target?14:7)); }
-  const lie=r.onGround?clamp(-r.tum,0,1.5)/1.5:0;
+  else { const target=(r.down&&r.stun>0&&r.onGround)?(r.lieS>0?1.5:-1.5):0; r.tum+=(target-r.tum)*Math.min(1,dt*(target?14:7)); }
+  if(G.client){ const k=Math.min(1,dt*14); ph.bx+=(ph.tbx-ph.bx)*k; ph.bz+=(ph.tbz-ph.bz)*k; }
+  const lie=r.onGround?Math.min(1.5,Math.abs(r.tum))/1.5:0;
   r.phase+=sp*dt*2.4*(r.onGround?1:.3);
   const s=Math.sin(r.phase)*Math.min(1,sp/4)*.9, L=r.limp*(1-.85*lie), sd=r.seed;
   const air=r.onGround?0:1;
-  let lL=s*(1-L)*(1-air)+L*Math.sin(t*14+sd)*.8-air*(1-L)*.5;
-  let lR=-s*(1-L)*(1-air)+L*Math.sin(t*13+sd+2)*.8-air*(1-L)*.3;
-  let aL=-s*.8*(1-L)+L*(-1.6+Math.sin(t*12+sd)*.9), aR=s*.8*(1-L)+L*(-1.6+Math.sin(t*11+sd+1)*.9);
+  let lL=s*(1-L)*(1-air)-air*(1-L)*.5;
+  let lR=-s*(1-L)*(1-air)-air*(1-L)*.3;
+  let aL=-s*.8*(1-L)-L*.25, aR=s*.8*(1-L)-L*.25;
   if(r.punchT>0){ const k=r.punchT/.28; aR=-1.55*Math.sin((1-k)*Math.PI); aL=aL*.4; }
   if(r.grabbing){ aL=-1.35; aR=-1.35; }
   if(r.cheer){ aL=-2.9+Math.sin(t*9)*.3; aR=-2.9+Math.cos(t*9)*.3; }
@@ -2055,29 +2181,25 @@ function animRobot(r,dt,t){
     kR=1.5*Math.max(0,1-Math.abs(q-.18)/.18)+.1; kL=.9*sw+.1; eL=-1.2*sw-.3; eR=-1.2*sw-.3;
   }
   if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) eR=-.35; else if(r.punchT<=0) eR=-.6; }
-  if(L>0){
-    kL+=L*(.5+.45*Math.sin(t*12+sd)); kR+=L*(.5+.45*Math.sin(t*11+sd+2));
-    eL-=L*(.7+.6*Math.sin(t*10+sd)); eR-=L*(.7+.6*Math.sin(t*9+sd+1));
-  }
-  if(!r.jk) r.jk=[kL,kR,eL,eR];
-  const jr=Math.min(1,dt*22), J=r.jk;
-  J[0]+=(kL-J[0])*jr; J[1]+=(kR-J[1])*jr; J[2]+=(eL-J[2])*jr; J[3]+=(eR-J[3])*jr;
-  p.legL.shin.rotation.x=J[0]; p.legR.shin.rotation.x=J[1];
-  p.armL.fore.rotation.x=clamp(J[2],-2.4,0); p.armR.fore.rotation.x=clamp(J[3],-2.4,0);
-  p.legL.rotation.x=lL; p.legR.rotation.x=lR;
-  p.armL.rotation.x=aL; p.armR.rotation.x=aR;
+  if(L>0){ kL+=L*.25; kR+=L*.25; eL-=L*.25; eR-=L*.25; }
+  /* ---- corpo: a inclinação vem do pêndulo de equilíbrio ---- */
+  p.body.rotation.x=r.tum+(1-lie)*ph.bx+lean;
+  p.body.rotation.z=(1-lie)*ph.bz;
+  /* ---- membros: alvo da animação + músculos com força limitada; o resto é física ---- */
+  const hk=r.limp, sA=Math.max(.04,1-.95*hk,.5*lie), sL=Math.max(.04,1-.9*hk,.5*lie), sH=Math.max(.2,1-.8*hk);
+  const tg=ph.tg, st=ph.st;
+  tg[0]=aL; tg[1]=.12+spread+L*.25; tg[2]=aR; tg[3]=-.12-spread-L*.25; tg[4]=clamp(eL,-2.4,0); tg[5]=clamp(eR,-2.4,0);
+  tg[6]=lL; tg[7]=lR; tg[8]=kL; tg[9]=kR; tg[10]=hrx; tg[11]=0;
+  for(let i=0;i<6;i++) st[i]=sA; for(let i=6;i<10;i++) st[i]=sL; st[10]=st[11]=sH;
+  phLimbs(r,dt,lie);
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
   for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):0;
-  p.armL.rotation.z=.12+spread+L*.5*Math.sin(t*10+sd); p.armR.rotation.z=-.12-spread-L*.5*Math.cos(t*10+sd);
-  const f=r.face, vf=r.vel.x*Math.sin(f)+r.vel.z*Math.cos(f), vr=r.vel.x*Math.cos(f)-r.vel.z*Math.sin(f);
-  p.body.rotation.x=r.tum+(1-lie)*(clamp(vf*.05,-.4,.4)+L*Math.sin(t*9+sd)*.28-(r.stun>0&&!r.down?.25:0))+lean;
-  p.body.rotation.z=(1-lie)*(clamp(-vr*.04,-.3,.3)+L*Math.sin(t*7+sd)*.18);
   p.body.position.y=.7-.38*lie-crouch*.28+(1-lie)*(Math.sin(t*2.2+sd)*.02*(sp<.5?1:0)+Math.abs(Math.sin(r.phase))*.09*Math.min(1,sp/4)*(r.onGround?1:0));
   let lk=0;
-  if(r.human&&r.alive&&!floppy){ const tg=viewTarget(r); if(tg) lk=clamp(wrapPi(Math.atan2(tg.pos.x-r.pos.x,tg.pos.z-r.pos.z)-r.face),-1.1,1.1); }
+  if(r.human&&r.alive&&!floppy){ const tg2=viewTarget(r); if(tg2) lk=clamp(wrapPi(Math.atan2(tg2.pos.x-r.pos.x,tg2.pos.z-r.pos.z)-r.face),-1.1,1.1); }
   r.lookY=(r.lookY||0)+(lk-(r.lookY||0))*Math.min(1,dt*10);
-  p.head.rotation.x=L*Math.sin(t*11+sd)*.3+hrx; p.head.rotation.z=L*Math.cos(t*8+sd)*.3; p.head.rotation.y=r.lookY*(1-L); p.head.position.z=hz; p.body.rotation.y=twist;
+  p.head.rotation.y=r.lookY*(1-L); p.head.position.z=hz; p.body.rotation.y=twist;
   r.squash=Math.max(0,(r.squash||0)-dt*1.8);
   const stch=(!r.onGround&&r.alive)?clamp(Math.abs(r.vel.y)*.012,0,.12):0, sq=r.squash;
   p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6);
@@ -2128,7 +2250,7 @@ function update(dt){
     let dx=b.pos.x-a.pos.x, dz=b.pos.z-a.pos.z, d=Math.hypot(dx,dz);
     if(d<.85){ if(d<1e-4){dx=1;dz=0;d=1;} const k=(.85-d)/2, nx=dx/d, nz=dz/d; a.pos.x-=nx*k; a.pos.z-=nz*k; b.pos.x+=nx*k; b.pos.z+=nz*k;
     const rv=(b.vel.x-a.vel.x)*nx+(b.vel.z-a.vel.z)*nz;
-    if(rv<0){ const j=-rv*.35; a.vel.x-=nx*j; a.vel.z-=nz*j; b.vel.x+=nx*j; b.vel.z+=nz*j; } }
+    if(rv<0){ const j=-rv*.35; a.vel.x-=nx*j; a.vel.z-=nz*j; b.vel.x+=nx*j; b.vel.z+=nz*j; phShove(a,b,nx,nz,-rv); } }
   }
   /* fim de rodada */
   if(G.state==='play'||G.state==='attract'){
@@ -2431,8 +2553,8 @@ function clientRecv(m){
 }
 const qn=v=>Math.round(v*100)/100;
 function snapRobot(r){
-  const f=(r.alive?1:0)|(r.onGround?2:0)|(r.down?4:0)|(r.cheer?8:0)|(r.gone?16:0);
-  return [qn(r.pos.x),qn(r.pos.y),qn(r.pos.z),qn(r.vel.x),qn(r.vel.y),qn(r.vel.z),qn(r.face),f,qn(r.stun),r.hits,r.wins,qn(r.tw),qn(r.punchT),qn(r.headT),qn(r.kickT),qn(r.dashT),qn(r.hitFlash),r.grabbing?r.grabbing.idx:-1,r.grabbedBy?r.grabbedBy.idx:-1,qn(r.lowT),r.wpn?WKEYS.indexOf(r.wpn)+1:0,r.ammo|0];
+  const f=(r.alive?1:0)|(r.onGround?2:0)|(r.down?4:0)|(r.cheer?8:0)|(r.gone?16:0)|(r.lieS>0?32:0);
+  return [qn(r.pos.x),qn(r.pos.y),qn(r.pos.z),qn(r.vel.x),qn(r.vel.y),qn(r.vel.z),qn(r.face),f,qn(r.stun),r.hits,r.wins,qn(r.tw),qn(r.punchT),qn(r.headT),qn(r.kickT),qn(r.dashT),qn(r.hitFlash),r.grabbing?r.grabbing.idx:-1,r.grabbedBy?r.grabbedBy.idx:-1,qn(r.lowT),r.wpn?WKEYS.indexOf(r.wpn)+1:0,r.ammo|0,qn(r.ph?r.ph.bx:0),qn(r.ph?r.ph.bz:0)];
 }
 function sendSnap(){
   const m={t:'s',st:G.state,rd:G.round,mi:G.mapIdx,sh:+G.shake.toFixed(2),ev:G.evq,r:robots.map(snapRobot)};
@@ -2455,7 +2577,8 @@ function applySnap(m){
     if(G.weapons) syncWeapons(m.pk||[],m.pj||[]);
     m.r.forEach((a,i)=>{
       const r=robots[i]; if(!r) return; const f=a[7];
-      r.alive=!!(f&1); r.onGround=!!(f&2); r.down=!!(f&4); r.cheer=!!(f&8); r.gone=!!(f&16);
+      r.alive=!!(f&1); r.onGround=!!(f&2); r.down=!!(f&4); r.cheer=!!(f&8); r.gone=!!(f&16); r.lieS=(f&32)?1:-1;
+      if(r.ph){ r.ph.tbx=a[22]||0; r.ph.tbz=a[23]||0; }
       if(!r.tp) r.tp=new THREE.Vector3();
       r.tp.set(a[0],a[1],a[2]); r.vel.set(a[3],a[4],a[5]); r.tface=a[6];
       r.stun=a[8]; r.hits=a[9]; r.wins=a[10]; r.tw=a[11]; r.punchT=a[12]; r.headT=a[13]; r.kickT=a[14]; r.dashT=a[15]; r.hitFlash=a[16]; r.lowT=a[19]||0; r.wpn=a[20]?(WKEYS[a[20]-1]||null):null; r.ammo=a[21]|0;
@@ -2475,6 +2598,7 @@ function applySnap(m){
     else if(e[0]==='e'){ const r=robots[e[1]]; if(r) showEnd(r); }
     else if(e[0]==='o'){ const o=OBS[e[1]]; if(o&&o.alive) obsBreak(o,true); }
     else if(e[0]==='i') impact(e[1],e[2],e[3],e[4]);
+    else if(e[0]==='k'){ const r=robots[e[1]]; if(r&&r.ph) phLimbKick(r.ph,e[2],e[3]); }
   });
 }
 function updateClient(dt){
