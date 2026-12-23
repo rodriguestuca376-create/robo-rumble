@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name="theme-color" content="#16213e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Robô Rumble"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Rob%C3%B4%20Rumble%22%2C%22short_name%22%3A%22Rumble%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%2316213e%22%2C%22theme_color%22%3A%22%2316213e%22%7D"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Robô Rumble</title>
-<meta name="claude:search" content="Jogo 3D de briga de robôs no estilo Gang Beasts e lutas de Roblox. Câmera em terceira pessoa, roleta que sorteia o mapa a cada rodada (metrô com trem, incinerador, triturador, ringue, telhado, vigas, cais, elevadores, gôndola, dirigível, bóia, farol, roda gigante, calhas, dutos). Modo de armas com katana, AK-47, Glock, espingarda, martelo, blaster e bomba. Tela de vitória com confete e placar. Jogue contra bots, em dois no teclado ou online. Party brawler, luta de robôs.">
+<meta name="claude:search" content="Jogo 3D de briga de robôs no estilo Gang Beasts e lutas de Roblox. Câmera em terceira pessoa, roleta que sorteia o mapa a cada rodada (metrô com trem, incinerador, triturador, ringue, telhado, vigas, cais, elevadores, gôndola, dirigível, bóia, farol, roda gigante, calhas, dutos, caminhões). Modo de armas com katana, AK-47, Glock, espingarda, martelo, blaster e bomba. Tela de vitória com confete e placar. Jogue contra bots, em dois no teclado ou online. Party brawler, luta de robôs.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -1326,6 +1326,79 @@ function buildScenery(g,PM,ext){
 }
 /* o que cada mapa tem: construções, vidros e caixas */
 const CONT=[0xe8743c,0x3a8ee8,0x3ecf6b,0xffc933,0xe8453c,0x8a7dff];
+/* 16. Caminhões: dois caminhões lado a lado; a distância entre eles vai e volta, e uma placa de estrada varre um dos lados (a altura da cabeça) */
+function roadTex(){
+  return canvasTex(256,256,(c,w,h)=>{
+    c.fillStyle='#363b46'; c.fillRect(0,0,w,h);
+    speck(c,w,h,900,['rgba(0,0,0,.2)','rgba(255,255,255,.07)'],1,2);
+    c.fillStyle='#f2f2f2'; c.fillRect(0,h/2-5,w*.5,10);
+    c.fillStyle='#ffd23f'; c.fillRect(0,4,w,6); c.fillRect(0,h-10,w,6);
+  },5,1);
+}
+function signTex(){
+  return canvasTex(512,128,(c,w,h)=>{
+    c.fillStyle='#0e7a45'; c.fillRect(0,0,w,h); c.strokeStyle='#fff'; c.lineWidth=8; c.strokeRect(6,6,w-12,h-12);
+    c.fillStyle='#fff'; c.font="64px 'Lilita One',Arial"; c.textAlign='center'; c.textBaseline='middle'; c.fillText('CUIDADO',w/2,h/2+4);
+  });
+}
+function makeTrucks(g){
+  const HX=11, HZ=4.4, DUR=8, XS=50, XE=-40, V=(XS-XE)/DUR, RV=14;
+  const OFF=t=>6.9+2.2*Math.sin(.5*t-Math.PI/2), VZ=t=>1.1*Math.sin(.5*t);   /* distância do centro de cada caminhão até o meio */
+  /* a placa: a primeira vem depois de ~30 s; depois o intervalo vai diminuindo (15, 12, 10, 8, 6,5 e 5 s) e o lado alterna */
+  const PS=[]; { let t=24, side=-1; const gaps=[15,12,10,8,6.5,5]; for(let k=0;k<70;k++){ PS.push({t0:t,side}); side=-side; t+=gaps[Math.min(k,gaps.length-1)]; } }
+  const shapes=[-1,1].map(sg=>({k:'r',x:0,z:sg*OFF(0),hx:HX,hz:HZ,d:1.4,tex:'plate',rx:8,ry:3}));
+  const m=mapCore(g,shapes,[[-6,-4.7],[6,-4.7],[-6,4.7],[6,4.7]],84,{killY:-9});
+  const rt=roadTex(), road=new THREE.Mesh(new THREE.PlaneGeometry(160,60),new THREE.MeshStandardMaterial({map:rt,roughness:.9})); road.rotation.x=-Math.PI/2; road.position.y=-6; road.receiveShadow=true; g.add(road);
+  skyline(g,30,70,115,-32,-8);
+  const cols=[0xe84d6a,0x3a78e8], tgs=[], wheels=[], dark=mat(0x20232b,{roughness:.6,metalness:.3});
+  [-1,1].forEach((sg,i)=>{
+    const tg=new THREE.Group(); g.add(tg); tgs.push(tg); const body=mat(cols[i],{roughness:.4,metalness:.3});
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(3.4,.06,2*HZ-.3),body); roof.position.set(HX-1.9,.035,0); tg.add(roof);
+    const nose=new THREE.Mesh(new THREE.BoxGeometry(.7,1.4,2*HZ),body); nose.position.set(HX+.35,-.7,0); nose.castShadow=true; tg.add(nose);
+    const ws=new THREE.Mesh(new THREE.BoxGeometry(.08,.7,2*HZ-1.2),mat(0x16233a,{roughness:.2,metalness:.5})); ws.position.set(HX+.72,-.5,0); tg.add(ws);
+    for(const hz of [-1,1]){ const hl=new THREE.Mesh(new THREE.BoxGeometry(.1,.3,.7),new THREE.MeshBasicMaterial({color:0xfff2b0})); hl.position.set(HX+.72,-1.1,hz*(HZ-1.1)); tg.add(hl); }
+    for(const sz of [-1,1]){ const st=new THREE.Mesh(new THREE.BoxGeometry(2*HX-5,.05,.5),new THREE.MeshStandardMaterial({map:hazardTex(10,1),roughness:.6})); st.position.set(-2.5,.03,sz*(HZ-.4)); tg.add(st); }
+    for(const wx of [-8,-5.2,4.6,8]) for(const sz of [-1,1]){ const wg=new THREE.CylinderGeometry(1,1,.7,18); wg.rotateX(Math.PI/2); const w=new THREE.Mesh(wg,dark); w.position.set(wx,-1.7,sz*(HZ+.05)); w.castShadow=true; w.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.8),mat(0xdfe6f2,{metalness:.6,roughness:.3}))); w.children[0].position.y=.55; tg.add(w); wheels.push(w); }
+  });
+  /* a placa de estrada: um poste na beirada, um braço e a placa pendurada cobrindo quase um caminhão inteiro */
+  const lampM=new THREE.MeshBasicMaterial({color:0x551111}), sm=new THREE.MeshStandardMaterial({map:signTex(),roughness:.5}), em=mat(0x2b3040,{metalness:.5,roughness:.4}), gan=[];
+  [-1,1].forEach(sg=>{
+    const gr=new THREE.Group(); gr.visible=false; g.add(gr);
+    const zc=sg*17.4, zo=-sg*1.2, zm=(zc+zo)/2;
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.7,4.2,.7),em); post.position.set(0,2.1,zc); gr.add(post);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,Math.abs(zo-zc)),em); arm.position.set(0,3.9,zm); arm.castShadow=true; gr.add(arm);
+    const bz=(zc-sg*1.0+zo)/2, bl=Math.abs(zo-(zc-sg*1.0));
+    const board=new THREE.Mesh(new THREE.BoxGeometry(.4,1.7,bl),[sm,sm,em,em,em,em]); board.position.set(0,2.3,bz); board.castShadow=true; gr.add(board);
+    for(const f of [.15,.5,.85]){ const rod=new THREE.Mesh(new THREE.BoxGeometry(.12,.55,.12),em); rod.position.set(0,3.4,zc-sg*1.0+(zo-(zc-sg*1.0))*f); gr.add(rod); }
+    for(const f of [.04,.96]){ const lp=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),lampM); lp.position.set(0,3.3,zc-sg*1.0+(zo-(zc-sg*1.0))*f); gr.add(lp); }
+    gan.push({gr,lo:Math.min(zc,zo),hi:Math.max(zc,zo)});
+  });
+  const actAt=(side,t)=>{ for(const p of PS){ if(p.t0>t) break; if(p.side!==side) continue; const u=t-p.t0; if(u>=0&&u<=DUR) return XS-V*u; } return null; };
+  m.add({
+    vis(t,dt){
+      const off=OFF(t); shapes.forEach((sh,i)=>{ const z=(i?1:-1)*off; sh.z=z; sh.mesh.position.z=z; tgs[i].position.z=z; });
+      rt.offset.x+=dt*RV/32; for(const w of wheels) w.rotation.z-=dt*RV;
+      [-1,1].forEach((sd,i)=>{ const ax=actAt(sd,t); gan[i].gr.visible=ax!==null; if(ax!==null) gan[i].gr.position.x=ax; });
+      lampM.color.setHex(Math.sin(t*12)>0?0xff2a2a:0x551111);
+    },
+    fx(t){
+      [-1,1].forEach((sd,i)=>{
+        const ax=actAt(sd,t); if(ax===null) return;
+        if(ax<40&&ax>-14) G.shake=Math.max(G.shake,.07);
+        for(const r of robots){
+          if(!r.alive||r.barCd>0||r.grabbedBy||r.down||r.pos.y>2.5) continue;
+          if(Math.abs(r.pos.x-ax)<1&&r.pos.z>gan[i].lo+.2&&r.pos.z<gan[i].hi-.2){
+            if(r.grabbing) release(r,'free');
+            knock(r,-1,0,15,5,1.5,true); r.barCd=.8; r.hitFlash=.3; burst(r.pos,0xffffff,8); sfx('bar'); G.shake=Math.max(G.shake,.5);
+          }
+        }
+      });
+    },
+    push(r,dt,t){ for(let i=0;i<2;i++) if(inS(shapes[i],r.pos.x,r.pos.z,.2)){ r.pos.z+=(i?1:-1)*VZ(t)*dt; return; } },
+    unsafe(x,z,t){ for(let i=0;i<2;i++){ const ax=actAt(i?1:-1,t); if(ax!==null&&z>gan[i].lo&&z<gan[i].hi&&x>ax-17&&x<ax+2) return true; } return false; }
+  });
+  return m;
+}
 const PROPS=[
   /* 0 Metrô */ {tint:0xcfe6ff,noscenery:1,list:()=>{ const o=[];
     o.push({t:'block',x:0,z:-11.4,hx:26,hz:.6,h:5,c:0x7d8aa0,r:1});
@@ -1367,7 +1440,8 @@ const PROPS=[
     {t:'crate',x:15,z:0,n:1},{t:'crate',x:-15,z:0,n:1},{t:'rock',x:0,z:18,sc:1.1},{t:'rock',x:0,z:-18,sc:1.1}]},
   /* 12 Roda gigante */ {tint:0xffd0ec,ext:()=>19,list:()=>[{t:'block',x:0,z:0,hx:2.5,hz:2.5,h:7,c:0x2b3040,r:1},{t:'block',x:0,z:0,hx:2.5,hz:2.5,h:7,rot:Math.PI/4,c:0x2b3040,r:1}]},
   /* 13 Calhas */ {tint:0xffd0ec,ext:()=>22,list:()=>[{t:'crate',x:-17,z:0,n:2},{t:'crate',x:17,z:0,n:2},{t:'glass',x:-8,z:0,len:6,rot:Math.PI/2},{t:'glass',x:8,z:0,len:6,rot:Math.PI/2}]},
-  /* 14 Dutos */ {tint:0xd8ffe8,ext:()=>22,list:()=>[{t:'crate',x:6,z:0,n:1},{t:'crate',x:-6,z:0,n:1},{t:'crate',x:0,z:-11,n:1},{t:'crate',x:0,z:11,n:1}]}
+  /* 14 Dutos */ {tint:0xd8ffe8,ext:()=>22,list:()=>[{t:'crate',x:6,z:0,n:1},{t:'crate',x:-6,z:0,n:1},{t:'crate',x:0,z:-11,n:1},{t:'crate',x:0,z:11,n:1}]},
+  /* 15 Caminhões */ {tint:0xe3ecf7,noscenery:1,list:()=>[]}
 ];
 function buildProps(i,g){
   const P=PROPS[i]; if(!P) return;
@@ -1491,7 +1565,8 @@ const MAPS=[
   {name:'Farol',color:'#ffc933',sky:0xffc58a,sea:0x3b7fb0,make:makeLight},
   {name:'Roda gigante',color:'#f2c14e',sky:0xffcbe0,sea:0x6ad0f0,make:makeWheel},
   {name:'Calhas',color:'#3ecf6b',sky:0xd8f0a8,sea:0x4fbf6a,make:makeChutes},
-  {name:'Dutos',color:'#35f2c0',sky:0xc2d8e8,sea:0x7f95a8,make:makeVents}
+  {name:'Dutos',color:'#35f2c0',sky:0xc2d8e8,sea:0x7f95a8,make:makeVents},
+  {name:'Caminhões',color:'#e8943a',sky:0xbfe3ff,sea:0x5d6b5a,seaY:-6.6,make:makeTrucks}
 ];
 function pickMap(i){
   disposeGroup(mapGroup); OBS.length=0; HOUSES.length=0;
@@ -2223,6 +2298,8 @@ function stepRobot0(r,dt,canAct){
    Membros: juntas com mola, amortecimento, inércia e gravidade; reagem à aceleração do corpo, à rotação e aos impactos.
    Impactos viram impulsos (força e direção). Perdeu o equilíbrio = cai de verdade; depois levanta. */
 const PHG=24, PHH=1.1, GETUP=.9;
+/* boneco de pano: força dos músculos quando o robô não está fazendo uma ação (0 = mole, 1 = rígido) */
+const SOFT_ARM=.17, SOFT_LEG=.42, SOFT_HEAD=.26;
 /* juntas: 0 ombroE x, 1 ombroE z, 2 ombroD x, 3 ombroD z, 4 cotoveloE, 5 cotoveloD, 6 quadrilE, 7 quadrilD, 8 joelhoE, 9 joelhoD, 10 cabeça x, 11 cabeça z */
 const PJ_L=[.75,.75,.75,.75,.6,.6,.7,.7,.6,.6,.5,.5];
 const PJ_MIN=[-3.2,-1.9,-3.2,-1.9,-2.4,-2.4,-1.8,-1.8,0,0,-.9,-.7];
@@ -2231,14 +2308,14 @@ const PJ_KP=[380,300,380,300,300,300,420,420,380,380,260,220];
 const PJ_ROLL=[0,1,0,1,0,0,0,0,0,0,0,1];
 function phNew(){
   return {bx:0,bz:0,wx:0,wz:0,g:1,gu:0,sc:0,tbx:0,tbz:0,pvx:0,pvz:0,wasDown:false,ready:false,
-    a:new Float32Array(12),w:new Float32Array(12),tg:new Float32Array(12),st:new Float32Array(12),pw:new Float32Array(10),
+    a:new Float32Array(12),w:new Float32Array(12),tg:new Float32Array(12),st:new Float32Array(12),pw:new Float32Array(10),ks:[SOFT_ARM,SOFT_ARM,SOFT_LEG,SOFT_HEAD],
     lx:0,ly:0,lz:0,vx:0,vy:0,vz:0,ax:0,ay:0,az:0,P:0,R:0,wP:0,wR:0};
 }
 /* os membros ficam para trás quando o corpo leva um tranco */
 function phLimbKick(ph,df,dr){
   for(let i=0;i<12;i++){
     const j=.7+Math.random()*.6, l=PJ_L[i];
-    ph.w[i]+=clamp(i===10?-df/l*.35*j:(i===11?dr/l*.35*j:(PJ_ROLL[i]?-dr/l*.5*j:df/l*.5*j)),-9,9);
+    ph.w[i]+=clamp(i===10?-df/l*.5*j:(i===11?dr/l*.5*j:(PJ_ROLL[i]?-dr/l*.8*j:df/l*.8*j)),-12,12);
   }
 }
 /* impulso no corpo: dv = variação de velocidade; kt = quanto inclina o tronco; kl = quanto joga os membros */
@@ -2315,7 +2392,7 @@ function phLimbs(r,dt,lie){
     ph.P=P; ph.R=R;
     for(let i=0;i<12;i++) w[i]-=PJ_ROLL[i]?dR:dP;
     const n=Math.max(1,Math.ceil(dt/.008)), h=dt/n, t=G.t, sd=r.seed, pw=ph.pw;
-    const nzG=(r.grabbedBy?1:0)+(r.stun>0?.35:0)+(r.alive?0:.3);   /* se debatendo */
+    const nzG=(r.grabbedBy?1:0)+(r.stun>0?.35:0)+(r.alive?0:.3)+(r.alive&&!r.down?.09:0);   /* se debatendo */
     for(let q=0;q<n;q++){
       pw[0]=P+a[0]; pw[1]=R+a[1]; pw[2]=P+a[2]; pw[3]=R+a[3]; pw[4]=P+a[0]+a[4]; pw[5]=P+a[2]+a[5]; pw[6]=P+a[6]; pw[7]=P+a[7]; pw[8]=P+a[6]+a[8]; pw[9]=P+a[7]+a[9];
       for(let i=0;i<12;i++){
@@ -2348,7 +2425,7 @@ function animRobot(r,dt,t){
   const air=r.onGround?0:1;
   let lL=s*(1-L)*(1-air)-air*(1-L)*.5;
   let lR=-s*(1-L)*(1-air)-air*(1-L)*.3;
-  let aL=-s*.8*(1-L)-L*.25, aR=s*.8*(1-L)-L*.25;
+  let aL=-s*1.05*(1-L)-L*.25, aR=s*1.05*(1-L)-L*.25;
   if(r.punchT>0){ const k=r.punchT/.28; aR=-1.55*Math.sin((1-k)*Math.PI); aL=aL*.4; }
   if(r.grabbing){ aL=-1.35; aR=-1.35; }
   if(r.cheer){ aL=-2.9+Math.sin(t*9)*.3; aR=-2.9+Math.cos(t*9)*.3; }
@@ -2400,14 +2477,23 @@ function animRobot(r,dt,t){
   if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) eR=-.35; else if(r.punchT<=0) eR=-.6; }
   if(L>0){ kL+=L*.25; kR+=L*.25; eL-=L*.25; eR-=L*.25; }
   /* ---- corpo: a inclinação vem do pêndulo de equilíbrio ---- */
-  p.body.rotation.x=r.tum+(1-lie)*ph.bx+lean;
-  p.body.rotation.z=(1-lie)*ph.bz;
+  if(r.lf===undefined){ r.lf=r.face; r.tz=0; r.tzv=0; }
+  if(dt>0){ const fw=clamp(wrapPi(r.face-r.lf)/dt,-14,14); r.lf=r.face; r.tzv+=((-fw*.05-r.tz)*110-r.tzv*7)*dt; r.tz=clamp(r.tz+r.tzv*dt,-.8,.8); }   /* o tronco fica para trás quando ele gira */
+  p.body.rotation.x=r.tum+(1-lie)*(ph.bx+Math.sin(t*1.3+sd*2)*.03)+lean;
+  p.body.rotation.z=(1-lie)*(ph.bz+Math.sin(t*1.7+sd)*.045);
   /* ---- membros: alvo da animação + músculos com força limitada; o resto é física ---- */
-  const hk=r.limp, sA=Math.max(.04,1-.95*hk,.5*lie), sL=Math.max(.04,1-.9*hk,.5*lie), sH=Math.max(.2,1-.8*hk);
+  /* só a ação do momento deixa o membro firme; no resto do tempo ele fica solto e balança com a inércia */
+  const hk=r.limp, kk=ph.ks;
+  const bothA=r.grabbing||r.cheer||r.headT>0||r.dashT>0||r.kickT>0||r.lowT>0;
+  const tLs=bothA?1:SOFT_ARM, tRs=(bothA||r.punchT>0)?1:(r.wpn?.85:SOFT_ARM);
+  const tGs=(r.kickT>0||r.lowT>0||r.headT>0||r.dashT>0)?1:(crouch>.2?.8:SOFT_LEG), tHs=r.headT>0?1:SOFT_HEAD;
+  const tk=[tLs,tRs,tGs,tHs];
+  for(let i=0;i<4;i++) kk[i]+=(tk[i]-kk[i])*Math.min(1,dt*(tk[i]>kk[i]?26:7));
+  const sAL=Math.max(.04,kk[0]*(1-.95*hk),.5*lie), sAR=Math.max(.04,kk[1]*(1-.95*hk),.5*lie), sL=Math.max(.04,kk[2]*(1-.9*hk),.5*lie), sH=Math.max(.1,kk[3]*(1-.8*hk));
   const tg=ph.tg, st=ph.st;
   tg[0]=aL; tg[1]=.12+spread+L*.25; tg[2]=aR; tg[3]=-.12-spread-L*.25; tg[4]=clamp(eL,-2.4,0); tg[5]=clamp(eR,-2.4,0);
   tg[6]=lL; tg[7]=lR; tg[8]=kL; tg[9]=kR; tg[10]=hrx; tg[11]=0;
-  for(let i=0;i<6;i++) st[i]=sA; for(let i=6;i<10;i++) st[i]=sL; st[10]=st[11]=sH;
+  st[0]=st[1]=st[4]=sAL; st[2]=st[3]=st[5]=sAR; for(let i=6;i<10;i++) st[i]=sL; st[10]=st[11]=sH;
   phLimbs(r,dt,lie);
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
@@ -2416,7 +2502,7 @@ function animRobot(r,dt,t){
   let lk=0;
   if(r.human&&r.alive&&!floppy){ const tg2=viewTarget(r); if(tg2) lk=clamp(wrapPi(Math.atan2(tg2.pos.x-r.pos.x,tg2.pos.z-r.pos.z)-r.face),-1.1,1.1); }
   r.lookY=(r.lookY||0)+(lk-(r.lookY||0))*Math.min(1,dt*10);
-  p.head.rotation.y=r.lookY*(1-L); p.head.position.z=hz; p.body.rotation.y=twist;
+  p.head.rotation.y=r.lookY*(1-L)+r.tz*.45*(1-lie); p.head.position.z=hz; p.body.rotation.y=twist+r.tz*(1-lie);
   r.squash=Math.max(0,(r.squash||0)-dt*1.8);
   const stch=(!r.onGround&&r.alive)?clamp(Math.abs(r.vel.y)*.012,0,.12):0, sq=r.squash;
   p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6);
