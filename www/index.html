@@ -150,6 +150,15 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
 .btn.big{font-size:40px;justify-content:center;flex-direction:column;padding:20px}
 #invite{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:80;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--navy);color:#fff;padding:10px 14px;border-radius:14px;font-weight:800;width:max-content;max-width:94vw}
 #invite[hidden]{display:none}
+/* início: muro de tijolos, nome pichado e lista no meio */
+#menu{background-color:#5b2a1d!important;background-image:radial-gradient(ellipse at 50% 30%,transparent 35%,rgba(0,0,0,.6)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48'%3E%3Crect width='96' height='48' fill='%23512418'/%3E%3Cg fill='%239c4a30'%3E%3Crect x='2' y='2' width='44' height='20' rx='2'/%3E%3Crect x='50' y='2' width='44' height='20' rx='2' fill='%238d4029'/%3E%3Crect x='26' y='26' width='44' height='20' rx='2' fill='%23a65236'/%3E%3Crect x='0' y='26' width='22' height='20' rx='2'/%3E%3Crect x='74' y='26' width='22' height='20' rx='2'/%3E%3C/g%3E%3C/svg%3E")!important}
+#menu::before{display:none}
+#menu .hero{gap:min(8px,1vh)}
+#menu h1.logo{flex-direction:column;gap:0;line-height:.82;font-size:clamp(40px,min(14vw,17vh),150px);transform:rotate(-6deg)}
+#menu .logo span,#menu .logo span:nth-child(2){color:#35e0d0;-webkit-text-stroke:.09em #111;paint-order:stroke fill;text-shadow:.07em .09em 0 #111;text-transform:uppercase;animation:none}
+#menu .mmain{flex-direction:column;align-items:center;gap:0}
+#menu .mmain .btn{flex:none;width:auto;background:none;box-shadow:none;border:0;padding:0 18px;line-height:1.15;color:var(--sun);font-size:clamp(20px,6.2vh,36px);-webkit-text-stroke:5px #111;paint-order:stroke fill}
+#menu .mmain .btn:hover,#menu .mmain .btn:focus-visible{color:#35e0d0}
 /* vitória */
 #end{flex-direction:column;align-items:center!important;justify-content:space-between;padding:0;background:linear-gradient(180deg,rgba(13,21,48,.8) 0,transparent 38%,transparent 50%,rgba(13,21,48,.9) 100%)}
 #conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -248,17 +257,14 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
     <button id="pbar" type="button" aria-label="Editar conta" hidden><span class="av" id="pav"></span><span class="pn"><span id="pname"></span><em class="adm" id="pbadge" hidden>ADM</em><small>Editar conta</small></span></button>
     <div class="hero">
       <div class="punch">
-        <svg class="fist" viewBox="0 0 120 90" aria-hidden="true"><path d="M2 20h34M0 45h28M2 70h34" stroke="#bfe9ff" stroke-width="7" stroke-linecap="round"/><rect x="38" y="22" width="30" height="46" rx="6" fill="#8f9bb3"/><rect x="60" y="10" width="54" height="70" rx="18" fill="#ff6b4a"/><path d="M92 12v66" stroke="#a83a22" stroke-width="4"/><path d="M93 28h20M93 45h21M93 62h20" stroke="#a83a22" stroke-width="5" stroke-linecap="round"/></svg>
         <h1 class="logo"><span>Robô</span><span>Rumble</span></h1>
       </div>
       <div class="mmain">
-        <button class="btn" id="bgoon" type="button">ONLINE</button>
-        <button class="btn" id="bgoloc" type="button">LOCAL</button>
-      </div>
-      <div class="msmall">
-        <button class="btn alt" id="bhow" type="button">Como jogar</button>
-        <button class="btn alt" id="bset" type="button">Configurações</button>
-        <button class="btn alt" id="binst" type="button">Instalar</button>
+        <button class="btn" id="bgoloc" type="button">Local</button>
+        <button class="btn" id="bgoon" type="button">Online</button>
+        <button class="btn" id="bhow" type="button">Como jogar</button>
+        <button class="btn" id="bset" type="button">Configurações</button>
+        <button class="btn" id="binst" type="button">Instalar</button>
       </div>
       <div class="swatches" id="swatches"></div>
       <div hidden><span id="winTxt">3</span><button id="bweap" type="button"></button><button id="bon" type="button"></button></div>
@@ -1442,13 +1448,23 @@ function makeTrucks(g){
   const COLS=[0xe84d6a,0x3a78e8,0xff5fa2,0x3ecf6b,0xffc933,0x9b6bff,0xff7a2a,0x20c4c4], bodies=[], poles=[], tgs=[], wheels=[], dark=mat(0x20232b,{roughness:.6,metalness:.3});
   [-1,1].forEach((sg,i)=>{
     const tg=new THREE.Group(); g.add(tg); tgs.push(tg); const body=mat(COLS[i],{roughness:.4,metalness:.3}); bodies.push(body);
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(3.4,.06,2*HZ-.3),body); roof.position.set(HX-1.9,.035,0); tg.add(roof);
-    const nose=new THREE.Mesh(new THREE.BoxGeometry(1.6,3.2,2*HZ-1),body); nose.position.set(HX+.8,-3.4,0); nose.castShadow=true; tg.add(nose);
-    const ws=new THREE.Mesh(new THREE.BoxGeometry(.08,.7,2*HZ-1.2),mat(0x16233a,{roughness:.2,metalness:.5})); ws.position.set(HX+1.62,-2.6,0); tg.add(ws);
-    for(const hz of [-1,1]){ const hl=new THREE.Mesh(new THREE.BoxGeometry(.1,.3,.7),new THREE.MeshBasicMaterial({color:0xfff2b0})); hl.position.set(HX+1.62,-4.4,hz*(HZ-1.1)); tg.add(hl); }
+    const gray=mat(0xb9c0cc,{roughness:.35,metalness:.45}), grayD=mat(0x6d7482,{roughness:.5,metalness:.4}), glass=mat(0x16233a,{roughness:.1,metalness:.6});
+    const part=(w,h,d,m,x,y,z)=>{ const o=box(w,h,d,m,x,y,z); tg.add(o); return o; };
+    /* cabine cinza, mais baixa que o contêiner */
+    part(3,3.6,2*HZ-1,gray,HX+1.9,-2.9,0); part(2.4,.5,2*HZ-1.6,gray,HX+1.7,-.85,0);
+    part(.1,1.4,2*HZ-2,glass,HX+3.42,-2.1,0); part(1.3,1.2,.1,glass,HX+2.4,-2.2,HZ-.45); part(1.3,1.2,.1,glass,HX+2.4,-2.2,-HZ+.45);
+    part(.1,.9,3,grayD,HX+3.45,-3.7,0); part(.5,.6,2*HZ-.6,grayD,HX+3.4,-4.6,0);
+    for(const hz of [-1,1]){ const hl=part(.12,.4,.8,new THREE.MeshBasicMaterial({color:0xfff2b0}),HX+3.7,-4.55,hz*(HZ-1.2)); hl.castShadow=false;
+      part(.16,1,.5,grayD,HX+3.2,-2,hz*(HZ+.1)); part(.45,3.4,.45,gray,HX+.25,-1.9,hz*(HZ-.2)); }
+    /* chassi e portas do contêiner, com as barras de trava */
+    part(2*HX+3,.6,2*HZ-2,grayD,1.4,-4.4,0);
+    for(const z of [-3,-1.5,1.5,3]){ part(.12,3.6,.14,gray,-HX-.07,-2,z); part(.18,.14,.6,grayD,-HX-.1,-2.6,z); }
+    part(.1,3.8,.1,grayD,-HX-.03,-2,0);
     for(const sz of [-1,1]){ const st=new THREE.Mesh(new THREE.BoxGeometry(2*HX-5,.05,.5),new THREE.MeshStandardMaterial({map:hazardTex(10,1),roughness:.6})); st.position.set(-2.5,.03,sz*(HZ-.4)); tg.add(st); }
     for(const wx of [-8,-5.2,4.6,8]) for(const sz of [-1,1]){ const wg=new THREE.CylinderGeometry(1,1,.7,18); wg.rotateX(Math.PI/2); const w=new THREE.Mesh(wg,dark); w.position.set(wx,-5,sz*(HZ+.05)); w.castShadow=true; w.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.8),mat(0xdfe6f2,{metalness:.6,roughness:.3}))); w.children[0].position.y=.55; tg.add(w); wheels.push(w); }
   });
+  const white=new THREE.MeshBasicMaterial({color:0xe8ecf2}), dashes=[];
+  for(const z of [-21,21]) for(let k=0;k<20;k++){ const d=new THREE.Mesh(new THREE.BoxGeometry(3.5,.04,.4),white); d.position.set(-80+k*8,-5.95,z); g.add(d); dashes.push(d); }
   const grass=mat(0x6f8a32,{roughness:1}), wood=mat(0x6b4226,{roughness:.9});
   for(const sz of [-1,1]){ const gp=new THREE.Mesh(new THREE.PlaneGeometry(160,80),grass); gp.rotation.x=-Math.PI/2; gp.position.set(0,-6,sz*70); g.add(gp);
     for(let k=0;k<8;k++){ const po=new THREE.Group(); po.position.set(-80+k*20,-6,sz*34);
@@ -1472,6 +1488,7 @@ function makeTrucks(g){
   m.add({
     vis(t,dt){
       bodies.forEach((b,i)=>{ const c=COLS[((G.round||0)+i*3)%COLS.length]; b.color.setHex(c); shapes[i].topM.color.setHex(c); shapes[i].side.color.setHex(c); });
+      for(const d of dashes){ d.position.x-=dt*RV; if(d.position.x<-80) d.position.x+=160; }
       for(const po of poles){ po.position.x-=dt*RV; if(po.position.x<-80) po.position.x+=160; }
       const off=OFF(t); shapes.forEach((sh,i)=>{ const z=(i?1:-1)*off; sh.z=z; sh.mesh.position.z=z; tgs[i].position.z=z; });
       rt.offset.x+=dt*RV/32; for(const w of wheels) w.rotation.z-=dt*RV;
