@@ -8,6 +8,8 @@ on:
       - 'app/**'
       - 'pc/**'
       - '.github/workflows/build-exe.yml'
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -31,3 +33,11 @@ jobs:
         with:
           name: RoboRumble-exe
           path: pc/dist/RoboRumble-Setup.exe
+      - name: Publicar o instalador num link fixo para baixar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "pc/dist/RoboRumble-Setup.exe" "$RUNNER_TEMP/RoboRumble-Setup.exe"
+          gh release view baixar >/dev/null 2>&1 || gh release create baixar --title "Baixar o Robô Rumble" --notes "Instaladores mais novos" --target "$GITHUB_SHA" || true
+          gh release upload baixar "$RUNNER_TEMP/RoboRumble-Setup.exe" --clobber
