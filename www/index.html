@@ -1091,6 +1091,29 @@ function makeBuoy(g){
     push(r,dt,t){ const v=w(t); r.pos.x+=v[0]*dt; r.pos.z+=v[1]*dt; }});
   return m;
 }
+/* Gelo: placas soltas no mar, com frestas, em volta de uma boia amarela. Escorrega! */
+function makeIce(g){
+  const sh=[{k:'c',x:0,z:0,r:6,d:.9}];
+  for(let i=0;i<6;i++){ const a=i*TAU/6; sh.push({k:'c',x:Math.cos(a)*11.1,z:Math.sin(a)*11.1,r:4.9,d:.9}); }
+  const sp=[1,2,4,5].map(i=>[sh[i].x,sh[i].z]);
+  const m=mapCore(g,sh,sp,76,{killY:-9}); m.ice=true;
+  const top=mat(0xf6fbff,{roughness:.35}), side=mat(0xf3cfd8,{roughness:.6});
+  sh.forEach((s,n)=>{
+    s.mesh.visible=false;
+    const N=14, f=new THREE.Shape();
+    for(let i=0;i<N;i++){ const a=i*TAU/N, rr=s.r*(1+(hz1(n*31+i)-.5)*.16); i?f.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):f.moveTo(rr,0); }
+    const me=new THREE.Mesh(new THREE.ExtrudeGeometry(f,{depth:s.d,bevelEnabled:false}),[top,side]);
+    me.rotation.x=-Math.PI/2; me.position.set(s.x,-s.d,s.z); me.receiveShadow=me.castShadow=true; g.add(me);
+  });
+  const y=mat(0xffc21a,{roughness:.4,metalness:.3});
+  const cyl=(rt,rb,h,py,mt)=>{ const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),mt||y); o.position.y=py; o.castShadow=true; g.add(o); return o; };
+  cyl(2,2.3,.7,.35);
+  for(let i=0;i<6;i++){ const a=i*TAU/6, p=cyl(.14,.14,4.6,3); p.position.x=Math.cos(a)*1.25; p.position.z=Math.sin(a)*1.25; }
+  for(const py of [2,3.6,5.2]) cyl(1.45,1.45,.25,py);
+  cyl(.5,.5,4.6,3); cyl(.7,1.1,1.2,6); cyl(.3,.3,.7,7,new THREE.MeshBasicMaterial({color:0xfff2a0}));
+  m.add({push(r){ const d=Math.hypot(r.pos.x,r.pos.z), R=2.45; if(d<R&&r.pos.y<6){ const nx=d>1e-4?r.pos.x/d:1, nz=d>1e-4?r.pos.z/d:0; r.pos.x=nx*R; r.pos.z=nz*R; } }});
+  return m;
+}
 /* 12. Farol: torre no meio e um feixe de luz que varre o chão */
 function makeLight(g){
   const m=mapCore(g,[{k:'c',x:0,z:0,r:22,d:1.4,map:discTex('stone'),rx:1,ry:1}],[[-8,-8],[8,-8],[-8,8],[8,8]],78);
@@ -1566,7 +1589,8 @@ const MAPS=[
   {name:'Roda gigante',color:'#f2c14e',sky:0xffcbe0,sea:0x6ad0f0,make:makeWheel},
   {name:'Calhas',color:'#3ecf6b',sky:0xd8f0a8,sea:0x4fbf6a,make:makeChutes},
   {name:'Dutos',color:'#35f2c0',sky:0xc2d8e8,sea:0x7f95a8,make:makeVents},
-  {name:'Caminhões',color:'#e8943a',sky:0xbfe3ff,sea:0x5d6b5a,seaY:-6.6,make:makeTrucks}
+  {name:'Caminhões',color:'#e8943a',sky:0xbfe3ff,sea:0x5d6b5a,seaY:-6.6,make:makeTrucks},
+  {name:'Gelo',color:'#9fe3ff',sky:0xa8c4d8,sea:0x1f5f86,seaY:-2.2,make:makeIce}
 ];
 function pickMap(i){
   disposeGroup(mapGroup); OBS.length=0; HOUSES.length=0;
@@ -1899,7 +1923,7 @@ const HIT={
 };
 function hitRobot(o,fx,fz,kind,a){
   const k=HIT[kind];
-  if(admFlag('god',o)) return;
+  if(admFlag('god',o)||o.down) return;   /* caído não apanha: só agarrar e arremessar */
   const pw=!!a&&admFlag('power',a);
   if(o.grabbing) release(o,'free');
   if(o.grabbedBy) release(o.grabbedBy,'free');
@@ -2236,7 +2260,7 @@ function stepRobot0(r,dt,canAct){
     hitProps(r,1.7,2);
     const fx=Math.sin(r.face), fz=Math.cos(r.face);
     for(const o of robots){
-      if(o===r||!o.alive||o.grabbedBy) continue;
+      if(o===r||!o.alive||o.grabbedBy||o.down) continue;
       const dx=o.pos.x-r.pos.x, dz=o.pos.z-r.pos.z, d=Math.hypot(dx,dz)||1e-6;
       if(d>1.5||Math.abs(o.pos.y-r.pos.y)>1.5||(dx*fx+dz*fz)/d<.2) continue;
       hitRobot(o,fx,fz,'kick',r);
@@ -2417,7 +2441,7 @@ function animRobot(r,dt,t){
   const floppy=(r.stun>0||r.grabbedBy||!r.alive);
   r.limp+=((floppy?1:0)-r.limp)*Math.min(1,dt*10);
   if(!r.alive||(floppy&&!r.onGround&&!r.grabbedBy)) r.tum+=r.tw*dt;
-  else { const target=(r.down&&r.stun>0&&r.onGround)?(r.lieS>0?1.5:-1.5):0; r.tum+=(target-r.tum)*Math.min(1,dt*(target?14:7)); }
+  else { const target=r.grabbedBy?1.5:(r.down&&r.stun>0&&r.onGround)?(r.lieS>0?1.5:-1.5):0; r.tum+=(target-r.tum)*Math.min(1,dt*(target?14:7)); }
   if(G.client){ const k=Math.min(1,dt*14); ph.bx+=(ph.tbx-ph.bx)*k; ph.bz+=(ph.tbz-ph.bz)*k; }
   const lie=r.onGround?Math.min(1.5,Math.abs(r.tum))/1.5:0;
   r.phase+=sp*dt*2.4*(r.onGround?1:.3);
@@ -2427,7 +2451,7 @@ function animRobot(r,dt,t){
   let lR=-s*(1-L)*(1-air)-air*(1-L)*.3;
   let aL=-s*1.05*(1-L)-L*.25, aR=s*1.05*(1-L)-L*.25;
   if(r.punchT>0){ const k=r.punchT/.28; aR=-1.55*Math.sin((1-k)*Math.PI); aL=aL*.4; }
-  if(r.grabbing){ aL=-1.35; aR=-1.35; }
+  if(r.grabbing){ aL=-2.95; aR=-2.95; }
   if(r.cheer){ aL=-2.9+Math.sin(t*9)*.3; aR=-2.9+Math.cos(t*9)*.3; }
   let lean=0, hz=0, hrx=0, spread=0, twist=0;
   if(r.headT>0){
@@ -2459,7 +2483,7 @@ function animRobot(r,dt,t){
     const q=1-r.punchT/.28;
     eR=-1.9*Math.max(0,1-q*2.4)-.9*Math.max(0,(q-.55)/.45); eL=-1.5; kL+=.35; kR+=.2;
   }
-  if(r.grabbing){ eL=-.5; eR=-.5; kL+=.3; kR+=.3; }
+  if(r.grabbing){ eL=-.12; eR=-.12; kL+=.3; kR+=.3; }
   if(r.cheer){ eL=-.5+Math.sin(t*9)*.4; eR=-.5+Math.cos(t*9)*.4; kL=.5+Math.sin(t*9)*.3; kR=.5-Math.sin(t*9)*.3; }
   if(r.headT>0){
     const q=1-r.headT/.42;
@@ -2542,9 +2566,10 @@ function update(dt){
     if(!r.grabbing) continue;
     const o=r.grabbing;
     if(!r.alive||!o.alive||r.stun>0){ release(r,'free'); continue; }
-    const fx=Math.sin(r.face), fz=Math.cos(r.face);
-    o.pos.set(r.pos.x+fx*.85,r.pos.y+.3,r.pos.z+fz*.85); o.vel.set(r.vel.x,0,r.vel.z);
-    o.stun=Math.max(o.stun,.15); o.face=turnToward(o.face,r.face+Math.PI,10*dt); o.onGround=false;
+    /* levantado acima da cabeça, deitado atravessado */
+    o.face=turnToward(o.face,r.face+Math.PI/2,12*dt);
+    o.pos.set(r.pos.x-Math.sin(o.face)*.45,r.pos.y+2,r.pos.z-Math.cos(o.face)*.45); o.vel.set(r.vel.x,0,r.vel.z);
+    o.stun=Math.max(o.stun,.15); o.onGround=false;
   }
   /* robô contra robô */
   for(let i=0;i<robots.length;i++) for(let j=i+1;j<robots.length;j++){
