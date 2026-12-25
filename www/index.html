@@ -297,7 +297,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 8</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 9</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1795,7 +1795,7 @@ function makeRobot(color){
 }
 
 /* ---------- trajes ---------- */
-const FITS=[['Cabeça',['Nada','Boné','Cartola','Coroa','Capacete','Gorro','Chifres']],['Rosto',['Nada','Óculos escuros','Bigode','Máscara','Tapa-olho']],['Corpo',['Nada','Capa','Mochila','Gravata','Cinto de campeão']],['Cor do traje',['Vermelho','Azul','Verde','Preto','Amarelo','Rosa','Branco']],['Personagem (ADM Max)',['Padrão','Robô Rumble']]];
+const FITS=[['Cabeça',['Nada','Boné','Cartola','Coroa','Capacete','Gorro','Chifres']],['Rosto',['Nada','Óculos escuros','Bigode','Máscara','Tapa-olho']],['Corpo',['Nada','Capa','Mochila','Gravata','Cinto de campeão']],['Cor do traje',['Vermelho','Azul','Verde','Preto','Amarelo','Rosa','Branco']],['Personagem 🔒 ADM Max',['Padrão','Robô Rumble']]];
 const FITC=[0xe0342f,0x2f6fe0,0x2faa52,0x1c1f27,0xffc933,0xff5fa2,0xf2f4f8];
 function cleanFit(f){ return Array.isArray(f)?FITS.map((q,i)=>{ const v=f[i]|0; return v>=0&&v<q[1].length?v:0; }):null; }
 function arredonda(q){
@@ -1848,6 +1848,16 @@ function ofBuild(){
   if(ofBot) ofScene.remove(ofBot.root);
   ofBot=makeRobot(PALETTE[G.color].c); ofBot.marker.visible=false; dress(ofBot,ACC.fit); ofScene.add(ofBot.root);
 }
+/* o Robô Rumble só libera com a senha do ADM Max */
+function pedirSenha(row){
+  if(row.querySelector('input')) return;
+  const i=document.createElement('input'); i.type='password'; i.className='fld'; i.placeholder='Senha do ADM Max'; i.autocomplete='off';
+  const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent='Liberar';
+  const m=document.createElement('p'); m.className='foot';
+  const ok=async()=>{ const c=i.value.trim(); if(c&&window.crypto&&crypto.subtle&&await sha(c)===MAX_HASH){ MAXA={on:true,code:c}; ADM.on=true; try{ localStorage.setItem(MKEY,c); }catch(e){} renderPbar(); ACC.fit[4]=1; saveAcc(); openOutfit(); } else m.textContent='Senha errada.'; };
+  b.addEventListener('click',ok); i.addEventListener('keydown',e=>{ if(e.key==='Enter') ok(); });
+  row.append(i,b,m); i.focus(); i.scrollIntoView({block:'center'});
+}
 function openOutfit(){
   if(!ofR){ ofR=new THREE.WebGLRenderer({canvas:$('ofView'),alpha:true,antialias:true}); ofR.setSize(300,400,false);
     ofScene=new THREE.Scene(); ofScene.add(new THREE.HemisphereLight(0xffffff,0x445066,1.1)); const d=new THREE.DirectionalLight(0xffffff,.7); d.position.set(2,4,3); ofScene.add(d);
@@ -1855,9 +1865,9 @@ function openOutfit(){
   if(!ACC.fit) ACC.fit=[0,0,0,0,0];
   ACC.fit=cleanFit(ACC.fit); if(!MAXA.on) ACC.fit[4]=0;
   const box_=$('ofOpts'); box_.innerHTML='';
-  FITS.forEach((q,i)=>{ if(i===4&&!MAXA.on) return; const row=document.createElement('div'); row.className='srow'; const l=document.createElement('div'); l.className='label'; l.textContent=q[0]; const seg=document.createElement('div'); seg.className='seg';
+  FITS.forEach((q,i)=>{ const row=document.createElement('div'); row.className='srow'; const l=document.createElement('div'); l.className='label'; l.textContent=q[0]; const seg=document.createElement('div'); seg.className='seg';
     q[1].forEach((n,v)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=n; b.setAttribute('aria-pressed',ACC.fit[i]===v?'true':'false');
-      b.addEventListener('click',()=>{ ACC.fit[i]=v; saveAcc(); seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); ofBuild(); }); seg.appendChild(b); });
+      b.addEventListener('click',()=>{ if(i===4&&v&&!MAXA.on){ pedirSenha(row); return; } ACC.fit[i]=v; saveAcc(); seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); ofBuild(); }); seg.appendChild(b); });
     row.append(l,seg); box_.appendChild(row); });
   ofBuild(); showOnly('outfit'); if(!ofRaf) ofDraw();
 }
