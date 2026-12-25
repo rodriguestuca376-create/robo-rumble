@@ -297,7 +297,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 11</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 12</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1798,7 +1798,7 @@ function makeRobot(color){
 const FITS=[['Cabeça',['Nada','Boné','Cartola','Coroa','Capacete','Gorro','Chifres']],['Rosto',['Nada','Óculos escuros','Bigode','Máscara','Tapa-olho']],['Corpo',['Nada','Capa','Mochila','Gravata','Cinto de campeão']],['Cor do traje',['Vermelho','Azul','Verde','Preto','Amarelo','Rosa','Branco']],['Personagem 🔒 ADM Max',['Padrão','Robô Rumble']]];
 const FITC=[0xe0342f,0x2f6fe0,0x2faa52,0x1c1f27,0xffc933,0xff5fa2,0xf2f4f8];
 function cleanFit(f){ return Array.isArray(f)?FITS.map((q,i)=>{ const v=f[i]|0; return v>=0&&v<q[1].length?v:0; }):null; }
-/* Robô Rumble: lutador pesado de desenho próprio, cheio de peças mecânicas, preso nas mesmas juntas do robô comum */
+/* Robô Rumble: boxeador de ferro-velho, desenho próprio, cheio de peças mecânicas, preso nas mesmas juntas do robô comum */
 let RRKIT=null;
 function rrKit(){
   if(RRKIT) return RRKIT;
@@ -1806,15 +1806,25 @@ function rrKit(){
   c.fillStyle='#cfcfcf'; c.fillRect(0,0,L,L);
   for(let i=0;i<420;i++){ const v=R()<.55?30:255; c.fillStyle=`rgba(${v},${v},${v},${R()*.11})`; c.beginPath(); c.arc(R()*L,R()*L,1+R()*R()*26,0,TAU); c.fill(); }
   for(let i=0;i<240;i++){ const v=R()<.65?255:20, x=R()*L, y=R()*L, a=R()*TAU, n=3+R()*22; c.strokeStyle=`rgba(${v},${v},${v},${.15+R()*.45})`; c.lineWidth=R()<.9?.8:2; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(a)*n,y+Math.sin(a)*n); c.stroke(); }
+  const bv=document.createElement('canvas'); bv.width=bv.height=L; const b=bv.getContext('2d'); b.fillStyle='#808080'; b.fillRect(0,0,L,L);
+  const mancha=(g,x,y,r,p)=>{ const q=g.createRadialGradient(x,y,0,x,y,r); for(const [t,cor] of p) q.addColorStop(t,cor); g.fillStyle=q; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); };
+  for(let i=0;i<30;i++){ const x=20+R()*(L-40), y=20+R()*(L-40), r=8+R()*18;
+    mancha(b,x,y,r,[[0,'rgba(0,0,0,.85)'],[.6,'rgba(0,0,0,.4)'],[.82,'rgba(255,255,255,.55)'],[1,'rgba(255,255,255,0)']]);
+    mancha(c,x,y,r,[[0,'rgba(0,0,0,.28)'],[.75,'rgba(0,0,0,.1)'],[.86,'rgba(255,255,255,.35)'],[1,'rgba(255,255,255,0)']]); }
+  for(let i=0;i<14;i++) mancha(c,R()*L,R()*L,5+R()*14,[[0,'rgba(120,62,20,.5)'],[1,'rgba(120,62,20,0)']]);
+  for(let i=0;i<60;i++){ const x=R()*L, y=R()*L, a=R()*TAU, n=5+R()*26; b.strokeStyle='rgba(0,0,0,.6)'; b.lineWidth=1.4; b.beginPath(); b.moveTo(x,y); b.lineTo(x+Math.cos(a)*n,y+Math.sin(a)*n); b.stroke(); }
+  const relevo=new THREE.CanvasTexture(bv); relevo.wrapS=relevo.wrapT=THREE.RepeatWrapping;
   const tex=new THREE.CanvasTexture(cv); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(1.6,1.6);
   /* reflexo de "estúdio" para o metal brilhar de verdade */
   const face=(a,b,luz)=>{ const k=document.createElement('canvas'); k.width=k.height=64; const x=k.getContext('2d'), g=x.createLinearGradient(0,0,0,64); g.addColorStop(0,a); g.addColorStop(1,b); x.fillStyle=g; x.fillRect(0,0,64,64); if(luz){ x.fillStyle='#fff'; x.fillRect(luz,6,8,36); } return k; };
   const env=new THREE.CubeTexture([face('#9fb4d8','#23242c',12),face('#9fb4d8','#23242c',42),face('#ffffff','#b9c6e0'),face('#2a2422','#141110'),face('#c4d2ee','#2b2b35',46),face('#7d8db0','#1d1e25',10)]); env.needsUpdate=true;
-  const metal=(cor,rough,met)=>mat(cor,{map:tex,roughnessMap:tex,roughness:rough,metalness:met,envMap:env});
-  return RRKIT={metal,aco:metal(0x747c8c,.52,.85),cromo:metal(0xeef2f8,.25,1),preto:metal(0x23262e,.7,.45),luz:mat(0x35ffd0,{emissive:0x35ffd0,emissiveIntensity:1.3}),cores:{}};
+  const metal=(cor,rough,met)=>mat(cor,{map:tex,roughnessMap:tex,bumpMap:relevo,bumpScale:.018,roughness:rough,metalness:met,envMap:env});
+  const couro=cor=>mat(cor,{map:tex,roughness:.42,metalness:.08,envMap:env,envMapIntensity:.55});
+  return RRKIT={metal,aco:metal(0x747c8c,.52,.85),cromo:metal(0xeef2f8,.25,1),preto:metal(0x23262e,.7,.45),luz:mat(0xffa21f,{emissive:0xff8a00,emissiveIntensity:1.1}),
+    couro,branco:couro(0xf2efe6),ouro:metal(0xf2b62e,.3,1),cores:{},luvas:{}};
 }
 function grandao(parts,ci){
-  const K=rrKit(), {aco,cromo,preto,luz}=K, arm=K.cores[ci]||(K.cores[ci]=K.metal(new THREE.Color(FITC[ci]).multiplyScalar(.85),.45,.6));
+  const K=rrKit(), {aco,cromo,preto,luz,branco,ouro}=K, arm=K.cores[ci]||(K.cores[ci]=K.metal(new THREE.Color(FITC[ci]).multiplyScalar(.85),.45,.6)), luva=K.luvas[ci]||(K.luvas[ci]=K.couro(FITC[ci]));
   const armas=Object.values(parts.wpn), daArma=m=>{ for(let n=m;n;n=n.parent) if(armas.includes(n)) return true; return false; };
   parts.body.traverse(m=>{ if(m.isMesh&&!daArma(m)) m.visible=false; });
   const PI=Math.PI, H2=PI/2, V=a=>new THREE.Vector3(a[0],a[1],a[2]), CIMA=V([0,1,0]);
@@ -1853,7 +1863,14 @@ function grandao(parts,ci){
   peca(B,placa([[-.34,-.06],[-.4,-.2],[-.14,-.26],[0,-.33],[.14,-.26],[.4,-.2],[.34,-.06]],.46,.05),arm);
   peca(B,placa([[-.09,-.1],[.09,-.1],[.06,-.24],[-.06,-.24]],.05,.012),cromo,0,0,.235);
   peca(B,placa([[-.3,.3],[-.34,.72],[.34,.72],[.3,.3]],.18,.04),aco,0,0,-.31); for(let k=0;k<4;k++) peca(B,cx(.2,.022,.04),preto,0,.42+k*.06,-.405);
-  /* braços: ombreira em camadas, pistão, manopla e punho com dedos */
+  /* cinturão de campeão e remendos soldados */
+  peca(B,placa([[-.37,-.01],[.37,-.01],[.35,-.12],[-.35,-.12]],.5,.012),preto);
+  peca(B,cil(.13,.13,.05,28),ouro,0,-.065,.265,H2); peca(B,aro(.13,.02),ouro,0,-.065,.29);
+  peca(B,placa(Array.from({length:10},(_,k)=>{ const a=H2+k*PI/5, r=k%2?.035:.085; return [Math.cos(a)*r,Math.sin(a)*r]; }),.03,.006),cromo,0,-.065,.3);
+  for(const x of [-.25,.25]) peca(B,cil(.05,.05,.03,18),ouro,x,-.065,.265,H2);
+  const remendo=(pai,m,x,y,z,g,w,h)=>{ peca(pai,placa([[-w,-h],[w*.9,-h*1.2],[w*1.1,h*.8],[-w*.8,h]],.03,.008),m,x,y,z,0,0,g); for(const i of [-1,1]) for(const j of [-1,1]) peca(pai,reb,cromo,x+i*w*.68*Math.cos(g)-j*h*.62*Math.sin(g),y+i*w*.68*Math.sin(g)+j*h*.62*Math.cos(g),z+.016); };
+  remendo(B,aco,-.32,.53,.262,.3,.09,.08);
+  /* braços: ombreira em camadas, pistão e luva de boxe */
   [parts.armL,parts.armR].forEach((a,i)=>{ const s=i?1:-1, f=a.fore, esp=pts=>pts.map(p=>[p[0]*s,p[1]]);
     peca(a,bola(.17),preto);
     peca(a,placa(esp([[-.16,-.06],[-.12,.19],[.08,.28],[.28,.18],[.34,-.08],[.22,-.17],[.1,-.07]]),.48,.06),arm,s*.04,.04,0);
@@ -1865,16 +1882,19 @@ function grandao(parts,ci){
     peca(f,placa([[-.12,-.05],[.12,-.05],[.19,-.2],[.17,-.32],[-.17,-.32],[-.19,-.2]],.3,.05),arm);
     peca(f,placa([[-.06,-.09],[.06,-.09],[.09,-.28],[-.09,-.28]],.05,.012),aco,0,0,.15); peca(f,cx(.022,.11,.02),luz,0,-.18,.18);
     for(let k=0;k<3;k++) peca(f,cx(.05,.022,.18),preto,s*.17,-.15-k*.045,0);
-    peca(f,aro(.14,.028),cromo,0,-.33,0,H2);
-    peca(f,placa([[-.17,-.33],[.17,-.33],[.19,-.47],[.1,-.51],[-.1,-.51],[-.19,-.47]],.28,.05),aco);
-    for(let k=0;k<4;k++){ const x=-.12+k*.08; peca(f,cx(.066,.1,.1),preto,x,-.52,.08); peca(f,bola(.042),cromo,x,-.47,.15); }
-    peca(f,cx(.08,.14,.1),preto,-s*.19,-.43,.08,0,0,-s*.3);
+    /* luva de boxe: punho com cadarço, corpo acolchoado e polegar */
+    const oval=(r,sx,sy,sz,x,y,z,rz)=>{ peca(f,new THREE.SphereGeometry(r,24,18),luva,x,y,z,0,0,rz||0).scale.set(sx,sy,sz); };
+    peca(f,cil(.115,.14,.17,22),luva,0,-.38,0); peca(f,aro(.132,.024),branco,0,-.315,0,H2); peca(f,aro(.14,.018),preto,0,-.45,0,H2);
+    for(const k of [-1,1]) for(const y of [-.355,-.405]) peca(f,cx(.018,.09,.014),branco,0,y,.14,0,0,k*.9);
+    oval(.18,1.08,1.14,1.16,0,-.59,.04); oval(.152,1.15,.85,1.08,0,-.69,.09); oval(.085,.95,1.45,.95,-s*.18,-.555,.1,-s*.35);
+    if(i) remendo(a,aco,s*.21,.02,.245,-.4,.07,.055);
   });
   /* pernas: coxa blindada, joelho, canela com mola e pés largos */
   [parts.legL,parts.legR].forEach((l,i)=>{ const s=i?1:-1, n=l.shin;
     peca(l,bola(.13),preto); peca(l,cil(.09,.08,.26),aco,0,-.13,0);
     peca(l,placa([[-.13,0],[.13,0],[.11,-.2],[0,-.23],[-.11,-.2]],.3,.045),arm,0,-.03,0);
     pistao(l,[s*.02,-.03,-.17],[0,-.26,-.14],.03);
+    if(!i) remendo(l,cromo,0,-.11,.158,.2,.06,.05);
     peca(n,cil(.09,.09,.26,14),preto,0,0,0,0,0,H2);
     peca(n,placa([[-.1,.07],[.1,.07],[.13,-.02],[0,-.12],[-.13,-.02]],.1,.025),aco,0,0,.13); peca(n,reb,cromo,0,0,.185);
     peca(n,cil(.075,.065,.26),preto,0,-.13,0);
@@ -1891,7 +1911,7 @@ function grandao(parts,ci){
       for(const [nome,n] of [['position',3],['normal',3],['uv',2]]){ const a=new Float32Array(lista.reduce((t,x)=>t+x.attributes[nome].array.length,0)); let k=0; for(const x of lista){ a.set(x.attributes[nome].array,k); k+=x.attributes[nome].array.length; } out.setAttribute(nome,new THREE.BufferAttribute(a,n)); }
       const me=new THREE.Mesh(out,material); me.castShadow=true; g.add(me); }
   }
-  parts.big=1.45; parts.root.scale.setScalar(1.45);
+  parts.guarda=1; parts.big=1.45; parts.root.scale.setScalar(1.45);
 }
 function dress(parts,f){
   const o=cleanFit(f); if(!o) return;
@@ -1923,7 +1943,7 @@ function ofDraw(){
 function myFit(){ const f=cleanFit(ACC.fit); if(f&&!MAXA.on) f[4]=0; return f; }
 function ofBuild(){
   if(ofBot) ofScene.remove(ofBot.root);
-  ofBot=makeRobot(PALETTE[G.color].c); ofBot.marker.visible=false; dress(ofBot,ACC.fit); ofScene.add(ofBot.root); const z=ofBot.big||1; ofCam.position.set(0,1.7*z,5.6*z); ofCam.lookAt(0,1.3*z*.95,0);
+  ofBot=makeRobot(PALETTE[G.color].c); ofBot.marker.visible=false; dress(ofBot,ACC.fit); if(ofBot.guarda) [ofBot.armL,ofBot.armR].forEach((a,i)=>{ a.rotation.set(-.48,0,i?-.22:.22); a.fore.rotation.x=-1.45; }); ofScene.add(ofBot.root); const z=ofBot.big||1; ofCam.position.set(0,1.7*z,5.6*z); ofCam.lookAt(0,1.3*z*.95,0);
 }
 /* o Robô Rumble só libera com a senha do ADM Max */
 function pedirSenha(row){
@@ -2024,7 +2044,7 @@ function buildMatch(h,spec){
     scene.add(parts.root);
     robots.push({idx:i,name:sp.name,css:pal.css,human,remote:!!sp.remote,uid:sp.id,adm:!!sp.adm,max:!!sp.max,net:{x:0,z:0,held:0,latch:0},gone:false,tp:null,tface:0,first:false,
       parts,root:parts.root,ph:phNew(),lieS:-1,pos:new THREE.Vector3(),vel:new THREE.Vector3(),face:0,onGround:true,alive:true,
-      hits:0,stun:0,punchCd:0,punchT:0,headCd:0,headT:0,kickCd:0,kickT:0,down:false,tum:0,tw:0,
+      hits:0,stun:0,punchCd:0,punchT:0,headCd:0,headT:0,kickCd:0,kickT:0,down:false,tum:0,tw:0,dk:0,
       grabCd:0,grabbing:null,grabbedBy:null,struggle:0,grabTime:0,hitFlash:0,barCd:0,wins:0,
       input:{x:0,z:0,jump:false,punch:false,grab:false,head:false,kick:false,dash:false},prevJump:false,prevPunch:false,prevHead:false,prevKick:false,prevDash:false,dashCd:0,dashT:0,
       limp:0,phase:0,jbuf:0,coy:0,seed:Math.random()*10,cheer:false,cheerT:0,wpn:null,ammo:0,squash:0,impact:0,lowT:0,lowCd:0,lowHit:false,prevLow:false,
@@ -2801,6 +2821,9 @@ function animRobot(r,dt,t){
   }
   if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) eR=-.35; else if(r.punchT<=0) eR=-.6; }
   if(L>0){ kL+=L*.25; kR+=L*.25; eL-=L*.25; eR-=L*.25; }
+  /* Robô Rumble anda de guarda alta, como lutador */
+  const guarda=p.guarda&&!air&&L<.2&&!r.wpn&&!r.grabbing&&!r.cheer&&!(r.headT>0||r.dashT>0||r.kickT>0||r.lowT>0);
+  if(guarda){ if(r.punchT>0){ aL=-.55; eL=-1.55; } else { const g=Math.sin(t*5+sd)*.07; aL=-.48+g; aR=-.48-g; eL=-1.5; eR=-1.5; spread=Math.max(spread,.08); } }
   /* ---- corpo: a inclinação vem do pêndulo de equilíbrio ---- */
   if(r.lf===undefined){ r.lf=r.face; r.tz=0; r.tzv=0; }
   if(dt>0){ const fw=clamp(wrapPi(r.face-r.lf)/dt,-14,14); r.lf=r.face; r.tzv+=((-fw*.05-r.tz)*110-r.tzv*7)*dt; r.tz=clamp(r.tz+r.tzv*dt,-.8,.8); }   /* o tronco fica para trás quando ele gira */
@@ -2810,7 +2833,7 @@ function animRobot(r,dt,t){
   /* só a ação do momento deixa o membro firme; no resto do tempo ele fica solto e balança com a inércia */
   const hk=r.limp, kk=ph.ks;
   const bothA=r.grabbing||r.cheer||r.headT>0||r.dashT>0||r.kickT>0||r.lowT>0;
-  const tLs=bothA?1:SOFT_ARM, tRs=(bothA||r.punchT>0)?1:(r.wpn?.85:SOFT_ARM);
+  const tLs=bothA?1:(guarda?.85:SOFT_ARM), tRs=(bothA||r.punchT>0)?1:(r.wpn||guarda?.85:SOFT_ARM);
   const tGs=(r.kickT>0||r.lowT>0||r.headT>0||r.dashT>0)?1:(crouch>.2?.8:SOFT_LEG), tHs=r.headT>0?1:SOFT_HEAD;
   const tk=[tLs,tRs,tGs,tHs];
   for(let i=0;i<4;i++) kk[i]+=(tk[i]-kk[i])*Math.min(1,dt*(tk[i]>kk[i]?26:7));
