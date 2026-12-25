@@ -297,7 +297,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 7</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 8</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1798,6 +1798,11 @@ function makeRobot(color){
 const FITS=[['Cabeça',['Nada','Boné','Cartola','Coroa','Capacete','Gorro','Chifres']],['Rosto',['Nada','Óculos escuros','Bigode','Máscara','Tapa-olho']],['Corpo',['Nada','Capa','Mochila','Gravata','Cinto de campeão']],['Cor do traje',['Vermelho','Azul','Verde','Preto','Amarelo','Rosa','Branco']],['Personagem (ADM Max)',['Padrão','Robô Rumble']]];
 const FITC=[0xe0342f,0x2f6fe0,0x2faa52,0x1c1f27,0xffc933,0xff5fa2,0xf2f4f8];
 function cleanFit(f){ return Array.isArray(f)?FITS.map((q,i)=>{ const v=f[i]|0; return v>=0&&v<q[1].length?v:0; }):null; }
+function arredonda(q){
+  const w=q.width/2, h=q.height/2, d=q.depth/2, r=Math.min(w,h,d)*.85, g=new THREE.BoxGeometry(q.width,q.height,q.depth,8,8,8), p=g.attributes.position, v=new THREE.Vector3(), c=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); c.set(clamp(v.x,-w+r,w-r),clamp(v.y,-h+r,h-r),clamp(v.z,-d+r,d-r)); v.sub(c).setLength(r).add(c); p.setXYZ(i,v.x,v.y,v.z); }
+  g.computeVertexNormals(); return g;
+}
 function dress(parts,f){
   const o=cleanFit(f); if(!o) return;
   if(o[4]===1){ /* Robô Rumble: preto e dourado, coroa de antenas e olhos acesos */
@@ -1809,6 +1814,9 @@ function dress(parts,f){
     bb(.62,.14,.08,ouro,0,1.55,.3); bb(.22,.22,.08,brasa,0,1.25,.34);
     for(const x of [-.58,.58]){ bb(.44,.2,.46,ouro,x,1.68,0); bb(.16,.2,.16,brasa,x,1.86,0); }
     for(const a of [parts.armL,parts.armR]) a.fore.add(box(.3,.18,.3,ouro,0,-.24,0));
+    for(const a of [parts.armL,parts.armR]) a.scale.set(1.25,1,1.25);
+    for(const l of [parts.legL,parts.legR]) l.scale.set(1.15,1,1.15);
+    parts.root.traverse(m=>{ if(m.isMesh&&m.geometry.type==='BoxGeometry') m.geometry=arredonda(m.geometry.parameters); });
     return;
   }
   const [h,face,bd,ci]=o, c=mat(FITC[ci],{roughness:.6}), k=mat(0x15171d,{roughness:.4}), gold=mat(0xffc933,{roughness:.3,metalness:.6});
