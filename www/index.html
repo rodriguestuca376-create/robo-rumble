@@ -297,7 +297,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 9</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 10</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1803,22 +1803,28 @@ function arredonda(q){
   for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); c.set(clamp(v.x,-w+r,w-r),clamp(v.y,-h+r,h-r),clamp(v.z,-d+r,d-r)); v.sub(c).setLength(r).add(c); p.setXYZ(i,v.x,v.y,v.z); }
   g.computeVertexNormals(); return g;
 }
+/* Robô Rumble: personagem próprio, grandão, com peças novas presas nas mesmas juntas */
+function grandao(parts){
+  const armas=Object.values(parts.wpn), daArma=m=>{ for(let n=m;n;n=n.parent) if(armas.includes(n)) return true; return false; };
+  parts.body.traverse(m=>{ if(m.isMesh&&!daArma(m)) m.visible=false; });
+  const roxo=mat(0x6a2fb8,{roughness:.3,metalness:.55}), preto=mat(0x17181f,{roughness:.4,metalness:.6}), ouro=mat(0xffc933,{roughness:.25,metalness:.75}), luz=mat(0x35ffd0,{emissive:0x35ffd0,emissiveIntensity:1.3});
+  const add=(pai,geo,m,x,y,z,sx,sy,sz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x||0,y||0,z||0); if(sx) o.scale.set(sx,sy,sz); o.castShadow=true; pai.add(o); return o; };
+  const bola=r=>new THREE.SphereGeometry(r,24,18), tubo=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,20), aro=(r,t)=>new THREE.TorusGeometry(r,t,12,32);
+  const B=parts.body, H=parts.head;
+  add(B,bola(.55),roxo,0,.52,0,1.12,1,.85); add(B,aro(.5,.08),ouro,0,.2,0,1.05,.85,1).rotation.x=Math.PI/2;
+  add(B,aro(.2,.06),ouro,0,.55,.47); add(B,bola(.15),luz,0,.55,.44); add(B,bola(.34),preto,0,.06,0,1.2,.7,1);
+  add(H,tubo(.36,.42,.2),preto,0,-.1,0); add(H,new THREE.SphereGeometry(.38,24,14,0,TAU,0,Math.PI/2),roxo,0,0,0);
+  add(H,aro(.17,.05),ouro,0,.08,.34); add(H,bola(.13),luz,0,.08,.3);
+  for(const x of [-.42,.42]){ add(H,tubo(.1,.1,.12),ouro,x,0,0).rotation.z=Math.PI/2; }
+  [parts.armL,parts.armR].forEach((a,i)=>{ const s=i?1:-1;
+    add(a,bola(.29),ouro,s*.1,.04,0); add(a,tubo(.12,.12,.34),preto,0,-.17,0);
+    add(a.fore,bola(.15),preto,0,0,0); add(a.fore,tubo(.17,.24,.34),roxo,0,-.17,0); add(a.fore,aro(.22,.05),ouro,0,-.3,0).rotation.x=Math.PI/2; add(a.fore,bola(.28),preto,0,-.42,0); });
+  for(const l of [parts.legL,parts.legR]){ add(l,tubo(.17,.15,.3),preto,0,-.14,0); add(l.shin,bola(.17),ouro,0,0,0); add(l.shin,tubo(.16,.22,.26),roxo,0,-.14,0); add(l.shin,bola(.22),preto,0,-.28,.07,1,.55,1.35); }
+  parts.big=1.45; parts.root.scale.setScalar(1.45);
+}
 function dress(parts,f){
   const o=cleanFit(f); if(!o) return;
-  if(o[4]===1){ /* Robô Rumble: preto e dourado, coroa de antenas e olhos acesos */
-    const ouro=mat(0xffc933,{roughness:.25,metalness:.75}), brasa=mat(0xff3b6b,{emissive:0xff3b6b,emissiveIntensity:1.2});
-    parts.main.color.setHex(0x17181f); parts.main.metalness=.6;
-    const hb=(w,hh,d,m,x,y,z)=>parts.head.add(box(w,hh,d,m,x,y,z)), bb=(w,hh,d,m,x,y,z)=>parts.body.add(box(w,hh,d,m,x,y-.7,z));
-    for(const x of [-.3,0,.3]){ hb(.07,x?.3:.46,.07,ouro,x,x?.45:.53,0); hb(.14,.14,.14,brasa,x,x?.66:.82,0); }
-    hb(.19,.1,.05,brasa,-.15,.03,.39); hb(.19,.1,.05,brasa,.15,.03,.39);
-    bb(.62,.14,.08,ouro,0,1.55,.3); bb(.22,.22,.08,brasa,0,1.25,.34);
-    for(const x of [-.58,.58]){ bb(.44,.2,.46,ouro,x,1.68,0); bb(.16,.2,.16,brasa,x,1.86,0); }
-    for(const a of [parts.armL,parts.armR]) a.fore.add(box(.3,.18,.3,ouro,0,-.24,0));
-    for(const a of [parts.armL,parts.armR]) a.scale.set(1.25,1,1.25);
-    for(const l of [parts.legL,parts.legR]) l.scale.set(1.15,1,1.15);
-    parts.root.traverse(m=>{ if(m.isMesh&&m.geometry.type==='BoxGeometry') m.geometry=arredonda(m.geometry.parameters); });
-    return;
-  }
+  if(o[4]===1){ grandao(parts); return; }
   const [h,face,bd,ci]=o, c=mat(FITC[ci],{roughness:.6}), k=mat(0x15171d,{roughness:.4}), gold=mat(0xffc933,{roughness:.3,metalness:.6});
   const hd=(w,hh,d,m,x,y,z)=>parts.head.add(box(w,hh,d,m,x,y,z));
   const tr=(w,hh,d,m,x,y,z)=>parts.body.add(box(w,hh,d,m,x,y-.7,z));
@@ -1846,7 +1852,7 @@ function ofDraw(){
 function myFit(){ const f=cleanFit(ACC.fit); if(f&&!MAXA.on) f[4]=0; return f; }
 function ofBuild(){
   if(ofBot) ofScene.remove(ofBot.root);
-  ofBot=makeRobot(PALETTE[G.color].c); ofBot.marker.visible=false; dress(ofBot,ACC.fit); ofScene.add(ofBot.root);
+  ofBot=makeRobot(PALETTE[G.color].c); ofBot.marker.visible=false; dress(ofBot,ACC.fit); ofScene.add(ofBot.root); const z=ofBot.big||1; ofCam.position.set(0,1.7*z,5.6*z); ofCam.lookAt(0,1.3*z*.95,0);
 }
 /* o Robô Rumble só libera com a senha do ADM Max */
 function pedirSenha(row){
@@ -2754,7 +2760,7 @@ function animRobot(r,dt,t){
   p.head.rotation.x-=r.dk*1.1*(1-L); p.head.rotation.y=r.lookY*(1-L)+r.tz*.45*(1-lie); p.head.position.z=hz; p.body.rotation.y=twist+r.tz*(1-lie);
   r.squash=Math.max(0,(r.squash||0)-dt*1.8);
   const stch=(!r.onGround&&r.alive)?clamp(Math.abs(r.vel.y)*.012,0,.12):0, sq=r.squash;
-  p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6);
+  p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6).multiplyScalar(p.big||1);
   p.root.position.copy(r.pos); p.root.rotation.y=r.face+(r.cheer?Math.sin(t*7)*.6:0);
   p.marker.visible=(G.net?r.idx===G.me:r.human)&&r.alive; p.marker.position.y=3+Math.sin(t*5)*.08;
   p.stars.visible=r.alive&&r.down&&r.stun>.15&&r.onGround; p.stars.rotation.y=t*4;
