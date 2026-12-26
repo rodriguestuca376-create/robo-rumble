@@ -146,9 +146,9 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
 .topr{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:10px;z-index:2}
 .topr .btn{font-size:15px;padding:8px 12px}
 #local .panel,#onhub .panel,#setup .panel,#lobby .panel{margin:auto}
-#lobby.screen,#setup.screen{justify-content:flex-end;align-items:center;background:none;padding-block:8px}
-#lobby .panel,#setup .panel{margin:0;width:min(42%,370px);min-width:270px;max-height:100%;overflow:auto;gap:8px;padding:14px}
-#becoCor{position:absolute;left:14px;top:12px}
+#lobby.screen,#setup.screen{justify-content:flex-end;align-items:flex-end;background:none;padding-block:8px}
+#lobby .panel,#setup .panel{margin:0;width:min(42%,370px);min-width:270px;max-height:calc(100% - 50px);overflow:auto;gap:8px;padding:14px}
+.becoCor{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(8px,env(safe-area-inset-top,0px));background:none;border:0;padding:4px 8px;cursor:pointer;font:34px 'Lilita One',Arial,sans-serif;color:#ffc53a;text-shadow:0 2px 0 #3a2410,0 0 8px rgba(0,0,0,.6);z-index:2}
 @media (orientation:portrait){ #lobby.screen,#setup.screen{justify-content:center;align-items:flex-end} #lobby .panel,#setup .panel{width:100%;max-height:56%} }
 #onhub{padding-top:64px}
 .btn.big{font-size:40px;justify-content:center;flex-direction:column;padding:20px}
@@ -301,7 +301,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 14</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 15</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -332,7 +332,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="setup" class="screen center" hidden>
-    <button class="btn alt" id="becoCor" type="button">Cor</button>
+    <button class="becoCor" type="button">Cor</button>
     <div class="panel">
       <h2>Partida</h2>
       <div class="srow"><label class="label" for="suMap">Mapa</label><select class="fld" id="suMap"></select></div>
@@ -451,6 +451,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="lobby" class="screen" hidden>
+    <button class="becoCor" type="button">Cor</button>
     <div class="panel">
       <h2 id="lobTitle">Grupo</h2>
       <div class="plist" id="plist"></div>
@@ -3226,6 +3227,7 @@ function hostRecv(c,m){
       c.send({t:'welcome',id:pl.id,group:NET.group,pub:NET.pub?1:0,mode:NET.mode}); lobbyBroadcast();
     };
     if(m.ac&&window.crypto&&crypto.subtle) sha(String(m.ac)).then(h=>fin(h===ADMIN_HASH||h===MAX_HASH,h===MAX_HASH)).catch(()=>fin(false)); else fin(false);
+  } else if(m.t==='cor'&&c._pl&&NET.state==='lobby'){ const k=m.color|0; if(k>=0&&k<PALETTE.length&&!NET.players.some(x=>x!==c._pl&&x.color===k)){ c._pl.color=k; lobbyBroadcast(); }
   } else if(m.t==='mod'&&c._pl&&c._pl.adm){ hostMod(String(m.act),m.id|0,c._pl);
   } else if(m.t==='in'&&c._pl){
     const r=robots.find(x=>x.uid===c._pl.id&&x.remote); if(!r) return;
@@ -3441,11 +3443,18 @@ function becoFaz(){
   cx(5,14,19,tijolo(7,6),-7.2,7,-4.5); cx(5,14,19,tijolo(7,6),7.2,7,-4.5);
   cx(16,3.6,1,mat(0x6f6d6e,{roughness:.9}),0,1.8,-17); cx(16,12,1,tijolo(5,5),0,9.6,-17.2);
   for(const x of [-2.6,.2,2.9]) for(const y of [5.6,8.4]) cx(1.3,1.6,.1,mat(0xd9c6ae,{roughness:.6}),x,y,-16.65);
-  for(const sd of [-1,1]) for(const y of [4.3,7.6]){ const z=-7;
-    cx(1.5,.1,2.6,ferro,sd*3.95,y,z); cx(.06,.06,2.6,ferro,sd*3.2,y+.95,z);
-    for(let k=0;k<=8;k++) cx(.05,.95,.05,ferro,sd*3.2,y+.47,z-1.3+k*.325);
-    for(const q of [-.3,.3]) cx(.06,3.1,.06,ferro,sd*3.9+q,y-1.55,z+1.5);
-    for(let k=0;k<9;k++) cx(.66,.05,.05,ferro,sd*3.9,y-.25-k*.32,z+1.5); }
+  const escada=(x,y0,y1,z0,z1)=>{ const L=Math.hypot(y1-y0,z1-z0), ang=Math.atan2(z1-z0,y1-y0), n=Math.round(L/.3);
+    for(const q of [-.55,.55]) cx(.09,L,.16,ferro,x+q,(y0+y1)/2,(z0+z1)/2).rotation.x=ang;
+    for(let k=1;k<n;k++) cx(1.1,.05,.2,ferro,x,y0+(y1-y0)*k/n,z0+(z1-z0)*k/n); };
+  for(const sd of [-1,1]){ const y=4.55, z=-6.4, x=sd*3.35;
+    for(let k=0;k<=10;k++) cx(.07,.07,1.9,ferro,sd*(2+k*.27),y,z-.95);
+    for(const zz of [z,z-1.9]) cx(2.75,.16,.08,ferro,x,y,zz);
+    cx(2.75,.09,.09,ferro,x,y+1.15,z); cx(.09,.09,1.9,ferro,sd*2,y+1.15,z-.95);
+    for(let k=0;k<=12;k++) cx(.045,1.15,.045,ferro,sd*(2+k*.225),y+.57,z);
+    for(let k=1;k<=8;k++) cx(.045,1.15,.045,ferro,sd*2,y+.57,z-k*.237);
+    escada(sd*2.9,2.25,y,z+.55,z+.05); escada(sd*3.7,y,9.5,z-.5,z-1.5); }
+  const vidro=mat(0x2a2e38,{roughness:.25,metalness:.4}), moldura=mat(0xd9c6ae,{roughness:.6});
+  for(const sd of [-1,1]) for(const z of [-1.6,-11]){ cx(.1,1.5,1.7,moldura,sd*4.68,4.5,z); cx(.14,1.26,1.46,vidro,sd*4.66,4.5,z); cx(.18,1.26,.08,moldura,sd*4.65,4.5,z); }
   cx(.18,12,.18,cano,-4.55,6,-1.2); for(const y of [1,3.6,6.4]) cx(.3,.12,.3,ferro,-4.55,y,-1.2);
   for(let k=0;k<26;k++) cx(.035,2.5,.035,ferro,3.25,1.35,1.4-k*.26); for(const y of [.35,1.45,2.55]) cx(.06,.06,6.6,ferro,3.25,y,-1.85);
   for(let k=0;k<22;k++){ const o=new THREE.Mesh(new THREE.TorusGeometry(.2,.018,5,12),ferro); o.position.set(3.25,2.8,1.3-k*.3); o.rotation.y=k%2?.5:-.5; s.add(o); }
@@ -3729,7 +3738,13 @@ const WINOPTS=[[1,'1'],[3,'3'],[5,'5'],[7,'7']];
 function openSetup(){ mapFill('suMap'); segFill('suWin',WINOPTS,'win'); segFill('suBots',[[1,'1'],[2,'2'],[3,'3']],'bots'); segFill('suMode',[['n','Normal'],['a','Armas']],'mode'); showOnly('setup'); }
 $('suGo').addEventListener('click',()=>{ FIXMAP=RULES.map; SET.win=RULES.win; SET.bots=RULES.bots; startMatch(1,RULES.mode==='a'); });
 $('suBack').addEventListener('click',()=>showOnly('local'));
-$('becoCor').addEventListener('click',()=>{ const b=$('swatches').children; if(b.length) b[(G.color+1)%b.length].click(); });
+document.querySelectorAll('.becoCor').forEach(botao=>botao.addEventListener('click',()=>{ const b=$('swatches').children, n=b.length; if(!n) return;
+  const sala=!$('lobby').hidden&&NET.list?NET.list:[], usadas=sala.filter(p=>p.id!==NET.myId).map(p=>p.color), eu=sala.find(p=>p.id===NET.myId);
+  let c=eu?eu.color:G.color; for(let k=0;k<n;k++){ c=(c+1)%n; if(!usadas.includes(c)) break; }
+  b[c].click();
+  if(!sala.length) return;
+  if(NET.role==='host'){ const h=NET.players.find(p=>p.id===NET.myId); if(h){ h.color=c; lobbyBroadcast(); } }
+  else if(NET.hostConn){ try{ NET.hostConn.send({t:'cor',color:c}); }catch(e){} } }));
 $('bgoloc').addEventListener('click',()=>{ $('locMsg').textContent=''; showOnly('local'); });
 $('bgoon').addEventListener('click',()=>{ $('hubMsg').textContent=''; showOnly('onhub'); });
 $('blocback').addEventListener('click',()=>{ netClose(); showOnly('menu'); });
