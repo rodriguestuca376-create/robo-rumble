@@ -321,7 +321,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 19</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 20</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -554,7 +554,6 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
 </div>
 
 <script src="three.min.js"></script>
-<script src="modelos/pers0.js"></script>
 <script src="modelos/pers1.js"></script>
 <script src="modelos/pers2.js"></script>
 <script src="modelos/pers3.js"></script>
@@ -1829,7 +1828,7 @@ function pickMapNet(i){
 /* ---------- robô ---------- */
 function box(w,h,d,m,x,y,z){ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x||0,y||0,z||0); o.castShadow=true; return o; }
 /* ---------- personagens modelados pelo Thurzin (GLB convertidos em modelos/pers*.js) ---------- */
-const PERSN=['Androide','Androide 2','Cavaleiro','Guardião','Samurai'], PKIT=[], BRILHO=[.95,.95,1.15,.85,1.15], GRANDE=1.12;
+const PERSN=['Androide','Cavaleiro','Guardião','Samurai'], PKIT=[], BRILHO=[.95,1.15,.85,1.15], GRANDE=1.12;
 function deB64(t){ const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; }
 function malhaDe(d,a){
   const V=new Int16Array(deB64(d.v)), I=new Uint16Array(deB64(d.i)), C=new DataView(deB64(d.c)), n=I.length, k=d.m/32767;
@@ -1851,7 +1850,7 @@ function malhaDe(d,a){
 }
 function persKit(n){
   if(PKIT[n]) return PKIT[n];
-  const D=window.PERS[n], img=new Image(), tex=new THREE.Texture(img); tex.flipY=false; tex.anisotropy=4; img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.t;
+  const D=window.PERS.filter(Boolean)[n], img=new Image(), tex=new THREE.Texture(img); tex.flipY=false; tex.anisotropy=4; img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.t;
   const g={}; for(const k in D.p){ g[k]=malhaDe(D.p[k],D.a); g[k].computeBoundingBox(); }
   return PKIT[n]={g,tex,piv:D.piv};
 }
@@ -1870,6 +1869,8 @@ function vestir(parts,n){
   /* altura em que as mãos ficam quando está pendurado */
   parts.big=GRANDE; parts.alto=(.7+v.armL[1]+.737*(v.foreL+v.maoL)-.1)*GRANDE;
 }
+/* quem não escolheu personagem em Trajes recebe um que ninguém está usando: nunca dois robôs brancos por acaso */
+function semRepetir(fits){ const usados=new Set(fits.filter(Boolean).map(f=>f[4])); let n=0; return fits.map(f=>{ if(f) return f[4]; while(usados.has(n)) n++; usados.add(n); return n%PERSN.length; }); }
 function makeRobot(color){
   const root=new THREE.Group(), body=new THREE.Group();
   body.position.y=0.7; root.add(body);
@@ -2022,8 +2023,9 @@ function buildMatch(h,spec){
     const nb=botCount(h);
     for(let i=0;i<h+nb;i++) spec.push({human:i<h,name:i<h?(h===1?(ACC.name):(i===0?ACC.name:'Jogador '+(i+1))):BOT_NAMES[i-h],color:order[i],adm:i<h&&i===0&&ADM.on,max:i<h&&i===0&&MAXA.on});
   }
+  const fits=spec.map((sp,i)=>cleanFit(sp.fit!==undefined?sp.fit:(sp.human&&!sp.remote&&i===0?myFit():null))), quem=semRepetir(fits);
   spec.forEach((sp,i)=>{
-    const human=!!sp.human, pal=PALETTE[sp.color], parts=makeRobot(pal.c); dress(parts,sp.fit!==undefined?sp.fit:(human&&!sp.remote&&i===0?myFit():null));
+    const human=!!sp.human, pal=PALETTE[sp.color], parts=makeRobot(pal.c); if(fits[i]) dress(parts,fits[i]); else vestir(parts,quem[i]);
     parts.marker.visible=human;
     if(sp.adm){ const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:admTex(!!sp.max),transparent:true,depthTest:false})); spr.scale.set(sp.max?1.9:1.5,.56,1); spr.position.y=3.75; spr.renderOrder=10; parts.root.add(spr); }
     scene.add(parts.root);
@@ -3441,7 +3443,8 @@ function becoDraw(dt){
   if(!BECO) BECO=becoFaz();
   const B=BECO, L=becoGente(), key=JSON.stringify(L); B.t+=dt;
   if(key!==B.key){ B.key=key; B.bots.forEach(o=>B.s.remove(o.root,o.tag)); const n=L.length, gap=n>3?1.45:1.8;
-    B.bots=L.map((p,i)=>{ const parts=makeRobot((PALETTE[p.color]||PALETTE[0]).c); parts.marker.visible=false; if(p.fit) dress(parts,p.fit); const x=(i-(n-1)/2)*gap; parts.root.position.set(x,0,0); B.s.add(parts.root);
+    const fits=L.map(p=>cleanFit(p.fit)), quem=semRepetir(fits);
+    B.bots=L.map((p,i)=>{ const parts=makeRobot((PALETTE[p.color]||PALETTE[0]).c); parts.marker.visible=false; if(fits[i]) dress(parts,fits[i]); else vestir(parts,quem[i]); const x=(i-(n-1)/2)*gap; parts.root.position.set(x,0,0); B.s.add(parts.root);
       const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const c=cv.getContext('2d'); c.font="bold 34px 'Lilita One',Arial"; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=6; c.strokeStyle='#1c1f27'; const nm=String(p.name).toUpperCase(); c.strokeText(nm,128,32); c.fillStyle='#fff'; c.fillText(nm,128,32);
       const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false})); tag.scale.set(1.8,.45,1); tag.position.set(x,3.35,0); B.s.add(tag);
       return {root:parts.root,tag}; }); }
