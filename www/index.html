@@ -321,7 +321,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 18</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 19</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1829,7 +1829,7 @@ function pickMapNet(i){
 /* ---------- robô ---------- */
 function box(w,h,d,m,x,y,z){ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x||0,y||0,z||0); o.castShadow=true; return o; }
 /* ---------- personagens modelados pelo Thurzin (GLB convertidos em modelos/pers*.js) ---------- */
-const PERSN=['Androide','Androide 2','Cavaleiro','Guardião','Samurai'], PKIT=[], BRILHO=[1.1,1.1,2.1,1.35,1.9], GRANDE=1.12;
+const PERSN=['Androide','Androide 2','Cavaleiro','Guardião','Samurai'], PKIT=[], BRILHO=[.95,.95,1.15,.85,1.15], GRANDE=1.12;
 function deB64(t){ const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; }
 function malhaDe(d,a){
   const V=new Int16Array(deB64(d.v)), I=new Uint16Array(deB64(d.i)), C=new DataView(deB64(d.c)), n=I.length, k=d.m/32767;
@@ -1859,7 +1859,7 @@ function persKit(n){
 function vestir(parts,n){
   n=((n|0)%PERSN.length+PERSN.length)%PERSN.length;
   const K=persKit(n), v=K.piv;
-  parts.skin.forEach(m=>m.parent.remove(m)); parts.skin.length=0; parts.main.map=K.tex; parts.pers=n; parts.main.color.copy(parts.tinta).multiplyScalar(BRILHO[n]);
+  parts.skin.forEach(m=>m.parent.remove(m)); parts.skin.length=0; parts.main.map=K.tex; parts.pers=n; parts.main.color.setScalar(BRILHO[n]);
   const poe=(pai,nome)=>{ const m=new THREE.Mesh(K.g[nome],parts.main); m.castShadow=true; pai.add(m); parts.skin.push(m); };
   const {body,head,armL,armR,legL,legR}=parts;
   head.position.set(...v.head); armL.position.set(...v.armL); armR.position.set(...v.armR); legL.position.set(...v.legL); legR.position.set(...v.legR);
@@ -1873,7 +1873,7 @@ function vestir(parts,n){
 function makeRobot(color){
   const root=new THREE.Group(), body=new THREE.Group();
   body.position.y=0.7; root.add(body);
-  const tinta=new THREE.Color(0xffffff).lerp(new THREE.Color(color),.5), main=mat(tinta,{map:persKit(0).tex,roughness:.5,metalness:.2}), dark=mat(0x2b3040,{metalness:.4,roughness:.45});
+  const main=mat(0xffffff,{map:persKit(0).tex,roughness:.6,metalness:.05}), dark=mat(0x2b3040,{metalness:.4,roughness:.45});
   const head=new THREE.Group(); body.add(head);
   const arms=[];
   for(const s of [-1,1]){ const p=new THREE.Group(), fa=new THREE.Group(); p.add(fa); p.fore=fa; body.add(p); arms.push(p); }
@@ -1894,7 +1894,7 @@ function makeRobot(color){
   marker.rotation.x=Math.PI; marker.position.y=3; root.add(marker);
   const stars=new THREE.Group(); stars.position.y=2.45; stars.visible=false; root.add(stars);
   for(let i=0;i<3;i++){ const s=new THREE.Mesh(new THREE.OctahedronGeometry(.12),new THREE.MeshBasicMaterial({color:0xffd23f})); const a=i*TAU/3; s.position.set(Math.cos(a)*.55,0,Math.sin(a)*.55); stars.add(s); }
-  const parts={root,body,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],main,marker,stars,wpn:wp,skin:[],tinta};
+  const parts={root,body,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],main,marker,stars,wpn:wp,skin:[]};
   vestir(parts,Math.max(0,PALETTE.findIndex(p=>p.c===color)));
   return parts;
 }
