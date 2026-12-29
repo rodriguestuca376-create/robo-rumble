@@ -1,0 +1,15 @@
+/* Override: menu minimalista preto e branco */
+#menu{background:#000!important;background-image:none!important}
+#menu::before{display:none!important}
+#menu h1.logo{color:#fff!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+#menu h1.logo span,#menu .logo span{color:#fff!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+#menu h1.logo span:nth-child(2){color:#fff!important}
+#menu .tag{background:#fff!important;color:#000!important;border-color:#fff!important}
+#menu .sub{color:#bbb!important}
+#menu .btn{background:#fff!important;color:#000!important;border-color:#fff!important;box-shadow:0 5px 0 #444!important}
+#menu .btn:hover{background:#e8e8e8!important}
+#menu .btn.alt{background:#000!important;color:#fff!important;border:2px solid #fff!important;box-shadow:0 5px 0 #444!important}
+#menu .btn.alt:hover{background:#111!important}
+#menu .foot,#menu .label{color:#bbb!important}
+#menu .sw[aria-pressed="true"]{border-color:#fff!important}
+#menu .punch .fist{filter:grayscale(1) brightness(2)!important}
