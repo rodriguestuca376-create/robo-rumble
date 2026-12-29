@@ -334,7 +334,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
   </section>
 
   <section id="credits" class="screen center" hidden>
-    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 21</p>
+    <div class="panel"><h2>Créditos</h2><p class="sub">Robô Rumble, um jogo de Thurzin.</p><p class="sub">Feito com Three.js e PeerJS, com ajuda do Claude.</p><p class="foot">Versão 22</p>
       <div class="btns"><button class="btn" id="crBack" type="button">Voltar</button></div></div>
   </section>
 
@@ -1872,24 +1872,80 @@ function malhaDe(d,a){
     nor[c*3]=x; nor[c*3+1]=y; nor[c*3+2]=z; }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); return g;
 }
+/* capa do cavaleiro: abaixo do quadril ela tem a própria dobra e cai quando ele abaixa (a espada a..b fica firme nas costas) */
+const CAPA={y:.55,z:-.3,a:[.265,1.226,-.453],b:[-.312,.027,-.617]};
+/* pele única: os pedaços viram uma malha só, presa às juntas com peso, e dobram sem rachar */
+const OSSOS=['tronco','cabeca','bracoL','anteL','bracoR','anteR','coxaL','canelaL','coxaR','canelaR'];
+/* [pai, filho, faixa da dobra, distância máxima da junta] */
+const ELOS=[[0,1,.1,.3],[0,2,.17,.34],[2,3,.15,.3],[0,4,.17,.34],[4,5,.15,.3],[0,6,.17,.36],[6,7,.15,.3],[0,8,.17,.36],[8,9,.15,.3]];
+function peleDe(D,g,capa){
+  const P=[], N=[], UV=[], parte=[], ini=[], inv=[], junta=[];
+  OSSOS.forEach((nome,k)=>{
+    const b=D.b[nome], geo=g[nome], p=geo.attributes.position.array, n=geo.attributes.normal.array, u=geo.attributes.uv.array;
+    const R=new THREE.Matrix4().set(b[0],b[1],b[2],0, b[3],b[4],b[5],0, b[6],b[7],b[8],0, 0,0,0,1), Rt=R.clone().transpose();
+    const o=new THREE.Vector3(b[9],b[10]-.7,b[11]), v=new THREE.Vector3();
+    junta.push(o); inv.push(R.clone().multiply(new THREE.Matrix4().makeTranslation(-o.x,-o.y,-o.z)));
+    ini.push(parte.length);
+    for(let i=0;i<p.length;i+=3){ v.set(p[i],p[i+1],p[i+2]).applyMatrix4(Rt).add(o); P.push(v.x,v.y,v.z); v.set(n[i],n[i+1],n[i+2]).applyMatrix4(Rt); N.push(v.x,v.y,v.z); parte.push(k); }
+    for(let i=0;i<u.length;i++) UV.push(u[i]);
+  });
+  ini.push(parte.length);
+  inv.push(new THREE.Matrix4().makeTranslation(0,-CAPA.y,-CAPA.z));
+  const total=parte.length, extra=[], chave=(x,y,z)=>x+','+y+','+z, C=.006;
+  for(let i=0;i<total;i++) extra.push(null);
+  for(const [a,b,faixa,raio] of ELOS){
+    const j=junta[b], mapa=new Map(), costura=[];
+    for(let i=ini[a];i<ini[a+1];i++) mapa.set(chave(Math.floor(P[i*3]/C),Math.floor(P[i*3+1]/C),Math.floor(P[i*3+2]/C)),i);
+    for(let i=ini[b];i<ini[b+1];i++){
+      const x=P[i*3], y=P[i*3+1], z=P[i*3+2]; if(Math.hypot(x-j.x,y-j.y,z-j.z)>raio) continue;
+      const cx=Math.floor(x/C), cy=Math.floor(y/C), cz=Math.floor(z/C); let achou=false;
+      for(let dx=-1;dx<2&&!achou;dx++) for(let dy=-1;dy<2&&!achou;dy++) for(let dz=-1;dz<2&&!achou;dz++){ const q=mapa.get(chave(cx+dx,cy+dy,cz+dz)); if(q!==undefined&&Math.hypot(P[q*3]-x,P[q*3+1]-y,P[q*3+2]-z)<.004) achou=true; }
+      if(achou) costura.push(x,y,z);
+    }
+    if(!costura.length) continue;
+    for(const [dono,outro] of [[a,b],[b,a]]) for(let i=ini[dono];i<ini[dono+1];i++){
+      const x=P[i*3], y=P[i*3+1], z=P[i*3+2]; if(Math.hypot(x-j.x,y-j.y,z-j.z)>raio+faixa) continue;
+      let m=faixa*faixa; for(let c=0;c<costura.length;c+=3){ const d=(x-costura[c])**2+(y-costura[c+1])**2+(z-costura[c+2])**2; if(d<m) m=d; }
+      const t=Math.sqrt(m)/faixa; if(t>=1) continue;
+      (extra[i]||(extra[i]=[])).push([outro,.5*(1-t*t*(3-2*t))]);
+    }
+  }
+  const si=new Uint16Array(total*4), sw=new Float32Array(total*4);
+  for(let i=0;i<total;i++){
+    const e=(extra[i]||[]).sort((x,y)=>y[1]-x[1]).slice(0,3); let soma=0; for(const q of e) soma+=q[1];
+    const f=soma>.67?.67/soma:1; si[i*4]=parte[i]; sw[i*4]=1-soma*f;
+    e.forEach((q,c)=>{ si[i*4+c+1]=q[0]; sw[i*4+c+1]=q[1]*f; });
+    if(capa&&parte[i]===0){
+      const liso=t=>{ t=clamp(t,0,1); return t*t*(3-2*t); }, x=P[i*3], y=P[i*3+1], z=P[i*3+2];
+      const w=liso((CAPA.y+.08-y)/.35)*liso((-z-.18)/.12); if(w<=0) continue;
+      const [a,b]=[CAPA.a,CAPA.b], u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], k=clamp(((x-a[0])*u[0]+(y-a[1])*u[1]+(z-a[2])*u[2])/(u[0]*u[0]+u[1]*u[1]+u[2]*u[2]),0,1);
+      if(Math.hypot(x-a[0]-u[0]*k,y-a[1]-u[1]*k,z-a[2]-u[2]*k)<.12) continue;
+      si.set([0,10,0,0],i*4); sw.set([1-w,w,0,0],i*4);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
+  geo.setAttribute('skinIndex',new THREE.BufferAttribute(si,4)); geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
+  return {geo,inv};
+}
 function persKit(n){
   if(PKIT[n]) return PKIT[n];
   const D=window.PERS.filter(Boolean)[n], img=new Image(), tex=new THREE.Texture(img); tex.flipY=false; tex.anisotropy=4; img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.t;
   const g={}; for(const k in D.p){ g[k]=malhaDe(D.p[k],D.a); g[k].computeBoundingBox(); }
-  return PKIT[n]={g,tex,piv:D.piv};
+  return PKIT[n]={g,tex,piv:D.piv,pele:peleDe(D,g,n===1)};
 }
 /* troca o corpo do boneco, mantendo as mesmas juntas (ombro, cotovelo, quadril, joelho) */
 function vestir(parts,n){
   n=((n|0)%PERSN.length+PERSN.length)%PERSN.length;
   const K=persKit(n), v=K.piv;
   parts.skin.forEach(m=>m.parent.remove(m)); parts.skin.length=0; parts.main.map=K.tex; parts.pers=n; parts.main.color.setScalar(BRILHO[n]);
-  const poe=(pai,nome)=>{ const m=new THREE.Mesh(K.g[nome],parts.main); m.castShadow=true; pai.add(m); parts.skin.push(m); };
   const {body,head,armL,armR,legL,legR}=parts;
   head.position.set(...v.head); armL.position.set(...v.armL); armR.position.set(...v.armR); legL.position.set(...v.legL); legR.position.set(...v.legR);
   armL.fore.position.y=-v.foreL; armR.fore.position.y=-v.foreR; legL.shin.position.y=-v.shinL; legR.shin.position.y=-v.shinR;
   for(const k in parts.wpn) parts.wpn[k].position.y=-v.maoR;
-  poe(body,'tronco'); poe(head,'cabeca'); poe(armL,'bracoL'); poe(armL.fore,'anteL'); poe(armR,'bracoR'); poe(armR.fore,'anteR');
-  poe(legL,'coxaL'); poe(legL.shin,'canelaL'); poe(legR,'coxaR'); poe(legR.shin,'canelaR');
+  const sk=new THREE.SkinnedMesh(K.pele.geo,parts.main); sk.castShadow=true; sk.frustumCulled=false; body.add(sk); parts.skin.push(sk);
+  if(!parts.capa){ parts.capa=new THREE.Group(); parts.capa.position.set(0,CAPA.y,CAPA.z); body.add(parts.capa); }
+  sk.bind(new THREE.Skeleton([body,head,armL,armL.fore,armR,armR.fore,legL,legL.shin,legR,legR.shin,parts.capa],K.pele.inv),new THREE.Matrix4());
   /* altura em que as mãos ficam quando está pendurado */
   parts.big=GRANDE; parts.alto=(.7+v.armL[1]+.737*(v.foreL+v.maoL)-.1)*GRANDE;
 }
@@ -1898,7 +1954,7 @@ function semRepetir(fits){ const usados=new Set(fits.filter(Boolean).map(f=>f[4]
 function makeRobot(color){
   const root=new THREE.Group(), body=new THREE.Group();
   body.position.y=0.7; root.add(body);
-  const main=mat(0xffffff,{map:persKit(0).tex,roughness:.6,metalness:.05}), dark=mat(0x2b3040,{metalness:.4,roughness:.45});
+  const main=mat(0xffffff,{map:persKit(0).tex,roughness:.6,metalness:.05,skinning:true,side:THREE.DoubleSide}), dark=mat(0x2b3040,{metalness:.4,roughness:.45});
   const head=new THREE.Group(); body.add(head);
   const arms=[];
   for(const s of [-1,1]){ const p=new THREE.Group(), fa=new THREE.Group(); p.add(fa); p.fore=fa; body.add(p); arms.push(p); }
@@ -2825,6 +2881,30 @@ function phLimbs(r,dt,lie){
   p.head.rotation.x=a[10]; p.head.rotation.z=a[11];
 }
 
+/* movimentos tirados dos FBX do Mixamo: braço, abertura, cotovelo, coxa, joelho (L e R) e inclinação do tronco, em centésimos de radiano */
+const ANIM={
+gingado:'-12 -43 -45 -22 65 0 39 -47 -41 102 -4 -26 -50 -52 -2 53 13 36 -48 -47 59 -5 -38 -55 -59 13 51 27 33 -49 -49 26 -6 -46 -56 -57 27 51 32 29 -45 -56 28 -7 -39 -51 -47 43 51 33 24 -40 -55 47 -10 -27 -43 -41 35 78 33 24 -40 -44 58 -13 -21 -37 -43 7 117 25 31 -42 -34 68 -13 -17 -33 -42 -30 140 5 42 -48 -27 68 -8 -7 -29 -37 -49 120 -19 51 -54 -11 56 -7 5 -26 -40 -53 73 -40 55 -60 9 38 -6 11 -24 -44 -54 29 -56 57 -71 22 30 -4 12 -21 -37 -67 36 -63 57 -80 35 27 -2 14 -19 -26 -67 47 -55 53 -78 44 34 -3 17 -19 -25 -59 62 -40 49 -70 34 70 -6 13 -26 -33 -52 77 -27 46 -59 6 114 -7 0 -34 -39 -41 77 -13 43 -49 -25 129 -5',
+marra:'-33 -37 -36 -22 56 27 41 -29 -50 96 0 -61 -39 -44 -9 58 46 40 -39 -60 55 1 -75 -39 -56 11 62 60 38 -46 -60 23 -3 -77 -39 -64 31 58 61 34 -39 -58 19 -5 -63 -40 -68 32 72 49 32 -23 -50 20 -5 -40 -41 -63 21 85 35 33 -19 -53 48 -5 -22 -37 -50 -3 107 16 35 -13 -40 52 -5 -5 -39 -46 -36 119 -4 41 -16 -26 49 -2 14 -44 -46 -58 102 -25 48 -19 -16 50 0 31 -46 -47 -62 60 -46 53 -21 -6 54 0 47 -47 -47 -58 24 -58 56 -26 14 53 -3 58 -45 -46 -64 31 -59 59 -38 28 57 -5 59 -40 -36 -56 31 -50 58 -42 36 63 -5 47 -38 -36 -62 61 -26 58 -49 27 81 -4 23 -37 -30 -53 69 -9 52 -38 2 107 -3 -5 -35 -28 -38 64 6 44 -24 -28 117 -2',
+bruto:'-41 -18 -15 -17 47 -13 23 -25 -41 97 2 -57 -12 -15 -3 39 10 21 -30 -51 66 4 -62 -7 -20 11 36 31 16 -35 -51 27 4 -55 -7 -33 21 39 43 12 -38 -63 33 4 -46 -7 -41 21 56 46 9 -38 -62 42 5 -37 -8 -40 8 88 49 10 -40 -53 51 3 -31 -11 -29 -16 120 40 17 -39 -38 52 1 -27 -16 -15 -37 128 16 26 -28 -21 45 1 -13 -24 -15 -56 114 -16 28 -16 -8 42 2 2 -27 -15 -65 78 -38 23 -15 6 37 3 10 -27 -15 -71 41 -57 17 -15 26 22 4 15 -23 -16 -78 41 -65 13 -15 39 19 5 13 -20 -14 -75 52 -65 12 -15 39 43 4 4 -19 -14 -64 63 -54 17 -23 27 75 1 -11 -19 -14 -47 61 -43 20 -23 -1 111 0 -26 -19 -15 -31 54 -30 22 -19 -25 114 1',
+agacha:'-14 -87 -42 -81 168 -80 71 -72 -113 172 88 -4 -98 -60 -72 169 -71 71 -75 -119 114 85 5 -109 -74 -66 168 -63 69 -75 -107 98 81 2 -115 -81 -61 153 -58 69 -73 -116 133 77 -1 -105 -79 -41 132 -64 71 -74 -117 165 77 -8 -94 -68 -53 143 -65 74 -72 -101 184 77 -5 -84 -58 -76 176 -73 75 -72 -83 190 79 -4 -80 -49 -105 192 -78 74 -72 -66 194 81 8 -76 -53 -128 164 -86 73 -72 -51 196 82 31 -64 -71 -127 109 -98 71 -74 -32 191 82 48 -51 -88 -119 81 -104 68 -75 -11 188 78 43 -49 -83 -124 101 -104 69 -74 1 181 79 33 -56 -79 -129 135 -103 71 -73 2 176 83 23 -64 -74 -123 155 -103 73 -67 -2 159 88 9 -70 -57 -109 163 -99 72 -64 -23 197 89 -6 -75 -41 -93 166 -92 72 -68 -74 211 89',
+agachaLado:'-6 -90 -44 -78 167 -79 71 -71 -100 171 83 4 -80 -43 -85 169 -84 71 -74 -88 177 83 12 -72 -45 -95 169 -89 72 -79 -78 172 83 15 -67 -45 -103 159 -90 74 -84 -55 167 83 12 -67 -47 -106 134 -92 74 -87 -60 176 85 13 -69 -52 -96 92 -96 73 -86 -73 184 88 8 -77 -53 -88 75 -97 75 -83 -80 176 91 2 -84 -52 -84 111 -98 78 -78 -85 162 93 -2 -85 -50 -63 155 -99 80 -72 -89 150 93 -5 -86 -48 -31 165 -95 82 -67 -93 143 90 -12 -87 -43 0 141 -86 83 -63 -99 136 86 -26 -89 -37 21 133 -78 83 -58 -101 119 81 -44 -92 -29 25 121 -73 82 -50 -100 83 79 -58 -90 -19 1 135 -73 81 -46 -100 59 79 -53 -89 -21 -32 150 -77 78 -48 -104 104 81 -32 -92 -32 -57 160 -78 74 -60 -105 157 83',
+queda:'7 -63 -130 -47 80 -19 63 -161 -70 89 21 -21 0 -72 -12 110 293 150 -180 -67 112 -22 -36 16 -25 58 48 -239 93 -166 -51 160 -85 -63 -24 -38 46 53 -146 42 -140 -54 95 -111 -105 -19 -33 17 30 -137 22 -168 -47 13 -119 -139 -7 -42 -31 11 -159 33 -169 -83 12 -117 -158 -22 -95 -71 12 -153 68 -174 -117 24 -120 -182 -66 -154 -98 15 -186 133 -203 -144 32 -131 220 -125 -208 -123 14 141 93 -197 -180 45 -138 163 -73 -208 -170 19 117 71 -179 -230 94 -133 297 -119 -189 -152 45 89 113 -168 -133 67 -176 255 -134 -194 -181 156 126 121 -177 -61 76 -193 143 -127 -200 -234 186 183 132 -190 -15 96 -191 -184 -134 -198 -271 137 104 127 -199 -1 103 -170'
+};
+/* cada personagem anda do seu jeito: Androide, Cavaleiro, Guardião, Samurai */
+const DEITA=1.15;   /* quanto o tronco se inclina abaixado */
+const ANDAR=['gingado','marra','bruto','gingado'];
+let ANIMV=null;
+const POSE=new Float32Array(11);
+/* lê a pose no instante x (em quadros), dando a volta quando é um ciclo */
+function pose(nome,x,ciclo){
+  if(!ANIMV){ ANIMV={}; for(const k in ANIM) ANIMV[k]=ANIM[k].split(' ').map(v=>v/100); }
+  const v=ANIMV[nome], n=v.length/11;
+  x=ciclo?((x%n)+n)%n:clamp(x,0,n-1);
+  const i=Math.floor(x), f=x-i, j=ciclo?(i+1)%n:Math.min(n-1,i+1);
+  for(let c=0;c<11;c++) POSE[c]=v[i*11+c]*(1-f)+v[j*11+c]*f;
+  return POSE;
+}
+
 function animRobot(r,dt,t){
   const p=r.parts, sp=Math.hypot(r.vel.x,r.vel.z), ph=r.ph;
   const floppy=(r.stun>0||r.grabbedBy||!r.alive);
@@ -2894,6 +2974,31 @@ function animRobot(r,dt,t){
   if(r.wpn&&!r.cheer&&!r.grabbing){ if(gun) eR=-.35; else if(r.punchT<=0) eR=-.6; }
   if(pend){ eL=eR=-.1; kL=.3+Math.sin(t*4+sd)*.2; kR=.3-Math.sin(t*4+sd)*.2; } else if(r.reach&&!r.grabbing) eL=eR=-.25;
   if(L>0){ kL+=L*.25; kR+=L*.25; eL-=L*.25; eR-=L*.25; }
+  /* ---- o jeito de andar de cada um, por cima do cálculo acima ---- */
+  r.dk=(r.dk||0)+((r.duck&&r.alive?1:0)-(r.dk||0))*Math.min(1,dt*16);
+  const livreP=!r.grabbing&&!pend&&!cai&&!r.cheer&&r.headT<=0&&r.dashT<=0&&r.kickT<=0&&r.lowT<=0, semBraco=livreP&&r.punchT<=0&&!r.reach;
+  const andando=livreP?amp*(1-r.dk):0, voando=floppy&&r.alive&&!r.onGround&&!r.grabbedBy;
+  r.voa=voando?(r.voa||0)+dt:0;
+  if(andando>.01){
+    const m=pose(ANDAR[p.pers||0],r.phase/TAU*16,true), w=andando, semL=semBraco, semR=semBraco&&!r.wpn;
+    lL+=(m[3]-lL)*w; kL+=(m[4]-kL)*w; lR+=(m[8]-lR)*w; kR+=(m[9]-kR)*w;
+    if(semL){ aL+=(m[0]-aL)*w; eL+=(m[2]-eL)*w; }
+    if(semR){ aR+=(m[5]-aR)*w; eR+=(m[7]-eR)*w; }
+    lean+=m[10]*w;
+  }
+  const corpoX=DEITA;
+  if(r.dk>.01&&livreP){
+    const sf=Math.sin(r.face), cf=Math.cos(r.face), fr=r.vel.x*sf+r.vel.z*cf, lad=r.vel.x*cf-r.vel.z*sf, deLado=Math.abs(lad)>Math.abs(fr)*1.2&&sp>.3;
+    const m=pose(deLado?'agachaLado':'agacha',sp>.3?r.phase/TAU*32*(fr<-.3?-1:1):0,true), w=r.dk;
+    lL+=(m[3]*1.15-corpoX-lL)*w; kL+=(m[4]*1.15-kL)*w; lR+=(m[8]*1.15-corpoX-lR)*w; kR+=(m[9]*1.15-kR)*w;
+    if(semBraco){ aL+=(m[0]-aL)*w; eL+=(m[2]-eL)*w; if(!r.wpn){ aR+=(m[5]-aR)*w; eR+=(m[7]-eR)*w; } }
+  }
+  /* levou a pancada e saiu voando: braços e pernas fazem a queda de costas, ainda moles */
+  const solto=voando?clamp(1-(r.voa-.9)/.5,0,1):0;
+  if(solto>0){
+    const m=pose('queda',r.voa*10,false);
+    aL+=(m[0]-aL)*solto; eL+=(m[2]-eL)*solto; aR+=(m[5]-aR)*solto; eR+=(m[7]-eR)*solto; lL+=(m[3]-lL)*solto; kL+=(m[4]-kL)*solto; lR+=(m[8]-lR)*solto; kR+=(m[9]-kR)*solto;
+  }
   /* ---- corpo: a inclinação vem do pêndulo de equilíbrio ---- */
   if(r.lf===undefined){ r.lf=r.face; r.tz=0; r.tzv=0; }
   if(dt>0){ const fw=clamp(wrapPi(r.face-r.lf)/dt,-14,14); r.lf=r.face; r.tzv+=((-fw*.05-r.tz)*110-r.tzv*7)*dt; r.tz=clamp(r.tz+r.tzv*dt,-.8,.8); }   /* o tronco fica para trás quando ele gira */
@@ -2902,19 +3007,20 @@ function animRobot(r,dt,t){
     r.jvx+=(-r.jx*85-r.jvx*4-af*.45)*h; r.jx=clamp(r.jx+r.jvx*h,-.45,.45); r.jvz+=(-r.jz*85-r.jvz*4+ar*.45)*h; r.jz=clamp(r.jz+r.jvz*h,-.45,.45); }
   const ginga=Math.min(1,sp/4)*(r.onGround?1:0)*(1-lie)*(1-r.dk), passo=Math.sin(r.phase)*.2*ginga;
   const moleX=r.jx*(1-lie)+ginga*.12+(pend?Math.sin(t*3.2+sd)*.12:0), moleZ=passo+r.jz*(1-lie)+(pend?Math.sin(t*2.3+sd)*.1:0);
-  p.body.rotation.x=r.tum+(1-lie)*(ph.bx+Math.sin(t*1.3+sd*2)*.05)*(1-r.dk)+lean*(1-r.dk)+1.42*r.dk+moleX;
+  p.body.rotation.x=r.tum+(1-lie)*(ph.bx+Math.sin(t*1.3+sd*2)*.05)*(1-r.dk)+lean*(1-r.dk)+DEITA*r.dk+moleX;
   p.body.rotation.z=(1-lie)*(ph.bz+Math.sin(t*1.7+sd)*.075)+moleZ;
   /* ---- membros: alvo da animação + músculos com força limitada; o resto é física ---- */
   /* só a ação do momento deixa o membro firme; no resto do tempo ele fica solto e balança com a inércia */
   const hk=r.limp, kk=ph.ks;
   const bothA=r.grabbing||pend||r.reach||r.cheer||r.headT>0||r.dashT>0||r.kickT>0||r.lowT>0;
-  const tLs=bothA?1:SOFT_ARM, tRs=(bothA||r.punchT>0)?1:(r.wpn?.85:SOFT_ARM);
-  const tGs=(r.kickT>0||r.lowT>0||r.headT>0||r.dashT>0)?1:pend?.15:(crouch>.2?.8:SOFT_LEG), tHs=r.headT>0?1:SOFT_HEAD;
+  const firme=Math.max(.5*andando,.55*r.dk,.3*solto), braco=Math.max(SOFT_ARM,firme);
+  const tLs=bothA?1:braco, tRs=(bothA||r.punchT>0)?1:(r.wpn?.85:braco);
+  const tGs=(r.kickT>0||r.lowT>0||r.headT>0||r.dashT>0||r.dk>.5)?1:pend?.15:(crouch>.2?.8:SOFT_LEG+(.85-SOFT_LEG)*andando), tHs=r.headT>0?1:SOFT_HEAD;
   const tk=[tLs,tRs,tGs,tHs];
   for(let i=0;i<4;i++) kk[i]+=(tk[i]-kk[i])*Math.min(1,dt*(tk[i]>kk[i]?26:7));
   const sAL=Math.max(.04,kk[0]*(1-.95*hk),.5*lie), sAR=Math.max(.04,kk[1]*(1-.95*hk),.5*lie), sL=Math.max(.04,kk[2]*(1-.9*hk),.5*lie), sH=Math.max(.1,kk[3]*(1-.8*hk));
   const tg=ph.tg, st=ph.st;
-  tg[0]=aL; tg[1]=(bothA?.04:-.16)-spread-L*.25; tg[2]=aR; tg[3]=-tg[1]; tg[4]=clamp(eL,-2.4,0); tg[5]=clamp(eR,-2.4,0);
+  tg[0]=aL; tg[1]=(bothA?.04:-.16)-spread-L*.25-.35*r.dk; tg[2]=aR; tg[3]=-tg[1]; tg[4]=clamp(eL,-2.4,0); tg[5]=clamp(eR,-2.4,0);
   tg[6]=lL; tg[7]=lR; tg[8]=kL; tg[9]=kR; tg[10]=hrx; tg[11]=0;
   st[0]=st[1]=st[4]=sAL; st[2]=st[3]=st[5]=sAR; for(let i=6;i<10;i++) st[i]=sL; st[10]=st[11]=sH;
   phLimbs(r,dt,lie);
@@ -2924,12 +3030,18 @@ function animRobot(r,dt,t){
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
   for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):0;
-  r.dk=(r.dk||0)+((r.duck&&r.alive?1:0)-(r.dk||0))*Math.min(1,dt*16);
-  p.body.position.y=.7-.4*r.dk-.38*lie-crouch*.28+(1-lie)*(Math.sin(t*2.2+sd)*.02*(sp<.5?1:0)+Math.abs(Math.sin(r.phase))*.14*Math.min(1,sp/4)*(r.onGround?1:0));
+  /* abaixado: o quadril desce o quanto as pernas dobraram, com os pés no chão */
+  let abaixa=0;
+  if(r.dk>.01){
+    const v=PKIT[p.pers||0].piv, perna=v.shinL, P=p.body.rotation.x, pe=(g2)=>perna*Math.cos(P+g2.rotation.x)+perna*1.1*Math.cos(P+g2.rotation.x+g2.shin.rotation.x);
+    abaixa=clamp(perna*2.1-v.legL[1]*(1-Math.cos(P))-Math.max(pe(p.legL),pe(p.legR)),0,.55)*r.dk;
+  }
+  p.body.position.y=.7-abaixa-.38*lie-crouch*.28+(1-lie)*(Math.sin(t*2.2+sd)*.02*(sp<.5?1:0)+Math.abs(Math.sin(r.phase))*.14*Math.min(1,sp/4)*(r.onGround?1:0));
   let lk=0;
   if(r.human&&r.alive&&!floppy){ const tg2=viewTarget(r); if(tg2) lk=clamp(wrapPi(Math.atan2(tg2.pos.x-r.pos.x,tg2.pos.z-r.pos.z)-r.face),-1.1,1.1); }
   r.lookY=(r.lookY||0)+(lk-(r.lookY||0))*Math.min(1,dt*10);
-  p.head.rotation.x-=r.dk*1.1*(1-L); p.head.rotation.y=r.lookY*(1-L)+r.tz*.45*(1-lie); p.head.position.z=hz; p.body.rotation.y=twist+r.tz*(1-lie)+passo;
+  p.head.rotation.x-=r.dk*.95*(1-L);
+  p.capa.rotation.x=-clamp(p.body.rotation.x,0,1.3)*.8*r.dk; p.head.rotation.y=r.lookY*(1-L)+r.tz*.45*(1-lie); p.head.position.z=hz; p.body.rotation.y=twist+r.tz*(1-lie)+passo;
   r.squash=Math.max(0,(r.squash||0)-dt*1.8);
   const stch=(!r.onGround&&r.alive)?clamp(Math.abs(r.vel.y)*.012,0,.12):0, sq=r.squash;
   p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6).multiplyScalar(p.big||1);
