@@ -349,7 +349,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:3px 7px;border
 
   <section id="jogar" class="screen center" hidden><div class="panel"><h2>Jogar</h2><div class="btns"><button class="btn" id="bgoloc" type="button">Local</button><button class="btn" id="bgoon" type="button">Online</button><button class="btn alt" id="jgBack" type="button">Voltar</button></div></div></section>
 
-  <section id="laminas" class="screen center" hidden><div class="panel"><h2>Lâminas</h2><p class="sub">Escolha o aço da sua katana.</p><div class="seg" id="lamSeg"></div><div class="btns"><button class="btn" id="lamBack" type="button">Voltar</button></div></div></section>
+  <section id="laminas" class="screen center" hidden><div class="panel"><h2>Lâminas</h2><p class="sub">Espada</p><div class="seg" id="espSeg"></div><p class="sub">Aço</p><div class="seg" id="lamSeg"></div><p class="sub">Sangue</p><div class="seg" id="sgSeg"></div><div class="btns"><button class="btn" id="lamBack" type="button">Voltar</button></div></div></section>
 
   <section id="credits" class="screen center" hidden>
     <div class="panel"><div class="rol"><h2>Créditos</h2><p class="sub">Arraste para baixo</p><h3>Quem fez o modelo</h3><p>Arthur</p><h3>Quem fez o jogo</h3><p>Arthur e Claude</p><h3>Quem ajudou</h3><p>Claude</p><p class="fim">Fim</p></div>
@@ -1851,28 +1851,33 @@ function aimUpdate(dt){
 }
 
 /* a arena: chão de terra, muro fechado em volta e plateia; não dá para sair nem cair */
-const AR=13;
+const AR=13, PL=3;
 function makeArenaFechada(g){
-  const m=mapCore(g,[{k:'r',x:0,z:0,hx:AR+9,hz:AR+9,d:1,side:mat(0x3b2a1a,{roughness:1})}],[[-6,-6],[6,6],[-6,6],[6,-6]],30,{killY:-11});
-  const terra=canvasTex(512,512,(c,w,h)=>{ c.fillStyle='#8a6a45'; c.fillRect(0,0,w,h); speck(c,w,h,5000,['#7a5a38','#9a7a52','#6b4e31','#a48a62'],1,5); },5,5);
-  const chao=new THREE.Mesh(new THREE.CircleGeometry(AR+9,56),mat(0xffffff,{map:terra,roughness:1,metalness:0})); chao.rotation.x=-Math.PI/2; chao.position.y=.012; chao.receiveShadow=true; g.add(chao);
+  const m=mapCore(g,[],[[0,4],[0,-4],[1.4,8],[-1.4,-8]],30,{killY:-7});
+  const terra=0&&canvasTex(512,512,(c,w,h)=>{ c.fillStyle='#8a6a45'; c.fillRect(0,0,w,h); speck(c,w,h,5000,['#7a5a38','#9a7a52','#6b4e31','#a48a62'],1,5); },5,5);
+  const tabua=mat(0x7a5533,{roughness:1,metalness:0}), viga=mat(0x3d2716,{roughness:1,metalness:0}), fundo=new THREE.Mesh(new THREE.CircleGeometry(AR+9,48),mat(0x0b0806,{roughness:1,metalness:0}));
+  fundo.rotation.x=-Math.PI/2; fundo.position.y=-9; g.add(fundo);
+  g.add(box(PL*2,.3,AR*2,viga,0,-.17,0));
+  for(let z=-AR+.3;z<AR;z+=.62) g.add(box(PL*2+.2,.1,.55,tabua,0,-.04,z));
+  for(const sx of [-1,1]){ for(let z=-AR+1;z<AR;z+=3){ g.add(box(.3,9,.3,viga,sx*(PL-.25),-4.8,z)); g.add(box(.14,.7,.14,viga,sx*(PL+.05),.35,z)); } g.add(box(.08,.1,AR*2,tabua,sx*(PL+.05),.7,0)); }
   const pedra=mat(0x6e675e,{roughness:1,metalness:0}), madeira=mat(0x4a2e1a,{roughness:.9,metalness:0}), fogo=mat(0xff9a2a,{emissive:0xff6a10,emissiveIntensity:1});
   const panos=[0x6b1f1f,0x2e3f5c,0x3f5130,0x7a5a2a,0x4a3550].map(c=>mat(c,{roughness:1,metalness:0})), pele=mat(0xc99a75,{roughness:1,metalness:0});
   const N=44, larg=2*Math.PI*AR/N+.1;
   const bloco=(a,r,y,w,h,d,mt)=>{ const o=box(w,h,d,mt,Math.sin(a)*r,y,Math.cos(a)*r); o.rotation.y=a; g.add(o); return o; };
   for(let i=0;i<N;i++){ const a=i*TAU/N;
-    bloco(a,AR+.4,1.3,larg,2.6,.6,pedra); bloco(a,AR+.4,2.75,larg,.3,.8,madeira); bloco(a+TAU/N/2,AR+.05,1.6,.28,3.2,.28,madeira);
+    bloco(a,AR+.4,-3.2,larg,11.6,.6,pedra); bloco(a,AR+.4,2.75,larg,.3,.8,madeira); bloco(a+TAU/N/2,AR+.05,1.6,.28,3.2,.28,madeira);
     for(let f=0;f<3;f++){ const R=AR+1.6+f*1.6, y=2.2+f*1.1; bloco(a,R,y/2,larg*(R/AR),y,1.6,madeira);
       for(let p=0;p<2;p++){ const aa=a+(p-.5)*TAU/N*.9+(Math.random()-.5)*.04; bloco(aa,R,y+.45,.55,.9,.4,panos[(Math.random()*panos.length)|0]); bloco(aa,R,y+1.1,.34,.36,.34,pele); } }
     bloco(a,AR+6.6,4,larg*1.6,8,.6,pedra);
     if(i%4===0){ bloco(a,AR-.05,3.2,.14,.6,.14,madeira); const f=new THREE.Mesh(new THREE.ConeGeometry(.2,.5,7),fogo); f.position.set(Math.sin(a)*(AR-.05),3.75,Math.cos(a)*(AR-.05)); g.add(f); }
   }
-  m.solid=(x,z)=>Math.hypot(x,z)<AR;
+  m.solid=(x,z)=>Math.abs(x)<PL+.15&&Math.hypot(x,z)<AR;
+  m.safe=(x,z)=>Math.abs(x)<PL-.4&&Math.hypot(x,z)<AR-.6;
   m.add({fx(){ for(const r of robots){ const d=Math.hypot(r.pos.x,r.pos.z), lim=AR-.6; if(d<=lim) continue;
     const nx=r.pos.x/d, nz=r.pos.z/d; r.pos.x=nx*lim; r.pos.z=nz*lim; const v=r.vel.x*nx+r.vel.z*nz; if(v>0){ r.vel.x-=nx*v*1.4; r.vel.z-=nz*v*1.4; } } }});
   return m;
 }
-const MAPS=[{name:'Arena',color:'#b08a4a',sky:0x9fb4c4,sea:0x3b2a1a,seaY:-9,make:makeArenaFechada}];
+const MAPS=[{name:'Ponte',color:'#b08a4a',sky:0x9fb4c4,sea:0x3b2a1a,seaY:-9,make:makeArenaFechada}];
 
 function pickMap(i){
   if(!MAPS[i]) i=0;
@@ -2094,9 +2099,12 @@ const hand={mr:false,ml:false,tr:false,tl:false,x:0,y:0};
 function handMove(dx,dy){ hand.x=clamp(hand.x+dx/140,-1,1); hand.y=clamp(hand.y-dy/140,-1,1); }
 function handFill(inp){ inp.hr=hand.mr||hand.tr; inp.hl=hand.ml||hand.tl; if(!inp.hr&&!inp.hl) hand.x=hand.y=0; inp.hx=hand.x; inp.hy=hand.y; inp.sr=!!touch.sr||keys.has(SCHEMES[0].segd); inp.sl=!!touch.sl||keys.has(SCHEMES[0].sege); }
 /* como no Half Sword: a mão tem peso, atrasa, passa do ponto, e a força do corte vem da velocidade */
+/* cada espada: tamanho, peso na mão, alcance e força */
+const ESPADAS=[{n:'Katana',len:1,k:70,am:9,alc:2.3,f:1},{n:'Espada longa',len:1.3,k:48,am:7.5,alc:2.8,f:1.35},{n:'Espada curta',len:.7,k:115,am:13,alc:1.85,f:.75}];
+const espDe=r=>ESPADAS[r.idx===G.me&&r.human?(ACC.esp|0):0]||ESPADAS[0];
 function maos(r,inp,dt,canAct){
   const at=!!(inp.hr||inp.hl)&&canAct&&r.stun<=0&&!r.grabbing, tx=+inp.hx||0, ty=+inp.hy||0;
-  const esp=r.wpn==='katana'&&!!inp.hr, k=esp?70:150, am=esp?9:17, h=Math.min(dt,.033);
+  const esp=r.wpn==='katana'&&!!inp.hr, W=espDe(r), k=esp?W.k:150, am=esp?W.am:17, h=Math.min(dt,.033);
   if(!at){ r.hon=false; r.hr=r.hl=false; r.hx=r.hy=r.hvx=r.hvy=0; }
   else {
     if(!r.hon){ r.hx=r.hy=r.hvx=r.hvy=0; r.hon=true; }
@@ -2131,7 +2139,7 @@ function golpe(r,esp,forca){
   for(const o of robots){
     if(o===r||!o.alive) continue;
     const dx=o.pos.x-r.pos.x, dz=o.pos.z-r.pos.z, d=Math.hypot(dx,dz)||1e-6;
-    if(d>(esp?2.3:1.6)||Math.abs(o.pos.y-r.pos.y)>1.4||((dx*fx+dz*fz)/d<.2&&d>.8)) continue;
+    if(d>(esp?espDe(r).alc:1.6)||Math.abs(o.pos.y-r.pos.y)>1.4||((dx*fx+dz*fz)/d<.2&&d>.8)) continue;
     tocou=true;
     /* lâmina contra lâmina: quem está com a espada erguida e de frente apara o golpe */
     if(esp&&o.wpn==='katana'&&(o.hr||o.hl)&&(Math.sin(o.face)*dx+Math.cos(o.face)*dz)<0){
@@ -2139,7 +2147,7 @@ function golpe(r,esp,forca){
       impact(r.pos.x+dx*.5,r.pos.y+1.5,r.pos.z+dz*.5,0xffffff); sfx('head'); G.shake=Math.max(G.shake,.4);
       r.vel.x-=dx/d*2.5; r.vel.z-=dz/d*2.5; continue;
     }
-    r.forca=forca; hitRobot(o,dx/d,dz/d,esp?'katana':'punch',r); r.forca=0;
+    r.forca=forca*(esp?espDe(r).f:1); hitRobot(o,dx/d,dz/d,esp?'katana':'punch',r); r.forca=0;
     r.hvx*=.35; r.hvy*=.35;   /* o corpo do outro freia a lâmina */
   }
   hitProps(r,esp?2.8:1.9,esp?2:1);
@@ -2203,7 +2211,7 @@ function disposeRobot(root){
 function clearRobots(){ robots.forEach(r=>{ scene.remove(r.root); disposeRobot(r.root); }); robots.length=0; }
 function botCount(h){
   if(h===0) return 4;
-  const b=SET.bots<0?4-h:Math.min(SET.bots,4-h);
+  const b=SET.bots<0?(h===1?1:4-h):Math.min(SET.bots,4-h);
   return h===1?Math.max(1,b):b;
 }
 function buildMatch(h,spec){
@@ -2383,12 +2391,13 @@ for(let i=0;i<40;i++){ const m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({co
 const SANGUE=0xa30808, manchas=[];
 let manchaG=null, manchaM=null;
 function mancha(x,z){
+  if(MAP&&!MAP.solid(x,z)) return;
   if(!manchaG){ manchaG=new THREE.CircleGeometry(1,10); manchaM=new THREE.MeshBasicMaterial({color:0x5c0404,transparent:true,opacity:.8,depthWrite:false}); }
   const m=new THREE.Mesh(manchaG,manchaM); m.rotation.x=-Math.PI/2; m.position.set(x,.03+Math.random()*.01,z); m.scale.set(.05+Math.random()*.11,.05+Math.random()*.11,1); scene.add(m); manchas.push(m);
   if(manchas.length>35) scene.remove(manchas.shift());
 }
 function burst(p,color,n){
-  if(color===SANGUE) mancha(p.x+(Math.random()-.5)*1.6,p.z+(Math.random()-.5)*1.6);
+  if(color===SANGUE) for(let k=0;k<Math.round(qtdSangue());k++) mancha(p.x+(Math.random()-.5)*1.6,p.z+(Math.random()-.5)*1.6);
   if(G.net==='host') G.evq.push(['b',+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),color,n]);
   for(let k=0;k<n;k++){
     const q=sparks.find(x=>x.life<=0); if(!q) break;
@@ -2431,12 +2440,12 @@ function hitRobot(o,fx,fz,kind,a){
   const pw=!!a&&admFlag('power',a);
   if(o.grabbing) release(o,'free');
   if(o.grabbedBy) release(o.grabbedBy,'free');
-  const fo=(a&&a.forca)||1;
+  const fo=((a&&a.forca)||1)*(kind==='katana'||kind==='punch'?.22:1);
   knock(o,fx,fz,k.s*fo*(pw?1.8:1),k.u*fo*(pw?1.3:1),pw?Math.max(k.st,2):k.st,k.down||pw);
   o.hitFlash=.22; o.hits=Math.min(HITS,o.hits+(pw?HITS:k.h)); updateScores();
-  if(kind!=='punch') burst(o.pos,SANGUE,7); else burst(o.pos,0xd9c9a8,5);
+  if(kind!=='punch') burst(o.pos,SANGUE,Math.round(7*qtdSangue())); else burst(o.pos,0xd9c9a8,5);
   impact(o.pos.x-fx*.4,o.pos.y+1.5,o.pos.z-fz*.4,kind==='punch'?0xd9c9a8:SANGUE);
-  if(o.hits>=HITS&&!o.caido){ o.caido=true; knock(o,fx,fz,4,3,7,true); pop('CAÍDO!',o,o.css); }
+  if(o.hits>=HITS&&!o.caido){ o.caido=true; knock(o,fx,fz,1.2,1,7,true); pop('CAÍDO!',o,o.css); }
   G.shake=Math.max(G.shake,kind==='punch'?.25:.5);
 }
 /* ajuda de mira para jogadores humanos */
@@ -3187,7 +3196,7 @@ function animRobot(r,dt,t){
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
   for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):(wk==='katana'?gume*(1-L):0);
-  p.cabo.visible=r.wpn!=='katana';
+  p.cabo.visible=r.wpn!=='katana'; p.wpn.katana.scale.y=espDe(r).len;
   /* abaixado: o quadril desce o quanto as pernas dobraram, com os pés no chão */
   let abaixa=0;
   if(r.dk>.01){
@@ -4046,7 +4055,11 @@ $('bjogar').addEventListener('click',()=>showOnly('jogar'));
 $('jgBack').addEventListener('click',()=>showOnly('menu'));
 const LAMS=[['Aço',0xffffff],['Aço negro',0x555a66],['Dourada',0xffd27a]];
 function lamina(i){ katPecas().mLam.color.setHex((LAMS[i]||LAMS[0])[1]); }
-function lamSegFill(){ const b_=$('lamSeg'); b_.innerHTML=''; LAMS.forEach((l,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=l[0]; b.setAttribute('aria-pressed',(ACC.lam|0)===i?'true':'false'); b.addEventListener('click',()=>{ ACC.lam=i; saveAcc(); lamina(i); lamSegFill(); }); b_.appendChild(b); }); }
+const SANG=[['Pouco',.4],['Médio',1],['Muito',2.6]];
+const qtdSangue=()=>SANG[ACC.sg===undefined?1:ACC.sg|0][1];
+function lamSegFill(){ [['espSeg',ESPADAS,'esp',0],['lamSeg',LAMS,'lam',0],['sgSeg',SANG,'sg',1]].forEach(([id,L,k,d])=>{ const box_=$(id); box_.innerHTML='';
+  L.forEach((l,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=l[0]||l.n; b.setAttribute('aria-pressed',(ACC[k]===undefined?d:ACC[k]|0)===i?'true':'false');
+    b.addEventListener('click',()=>{ ACC[k]=i; saveAcc(); if(k==='lam') lamina(i); lamSegFill(); }); box_.appendChild(b); }); }); }
 $('blam').addEventListener('click',()=>{ lamSegFill(); showOnly('laminas'); });
 $('lamBack').addEventListener('click',()=>showOnly('menu'));
 $('crBack').addEventListener('click',()=>showOnly('menu'));
@@ -4424,7 +4437,7 @@ function loadAccount(k){
   const u=getUsers()[k]; if(!u) return false;
   CUR=k; ACC={name:u.name,photo:null,color:0,fit:null,stats:{m:0,w:0,r:0}};
   try{ const p=JSON.parse(localStorage.getItem(pkeyOf(k))||'null');
-    if(p){ ACC.lam=p.lam|0; ACC.fit=cleanFit(p.fit); ACC.photo=typeof p.photo==='string'?p.photo:null; if(Number.isInteger(p.color)&&p.color>=0&&p.color<PALETTE.length) ACC.color=p.color; if(p.stats) for(const q of ['m','w','r']) ACC.stats[q]=Math.max(0,p.stats[q]|0); } }catch(e){}
+    if(p){ ACC.lam=p.lam|0; ACC.esp=p.esp|0; ACC.sg=p.sg===undefined?1:p.sg|0; ACC.fit=cleanFit(p.fit); ACC.photo=typeof p.photo==='string'?p.photo:null; if(Number.isInteger(p.color)&&p.color>=0&&p.color<PALETTE.length) ACC.color=p.color; if(p.stats) for(const q of ['m','w','r']) ACC.stats[q]=Math.max(0,p.stats[q]|0); } }catch(e){}
   try{ localStorage.setItem(ASKEY,k); }catch(e){}
   applyColor(); renderPbar(); lamina(ACC.lam|0); return true;
 }
