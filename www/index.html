@@ -2891,7 +2891,7 @@ function stepRobot0(r,dt,canAct){
    Impactos viram impulsos (força e direção). Perdeu o equilíbrio = cai de verdade; depois levanta. */
 const PHG=24, PHH=1.1, GETUP=.9;
 /* boneco de pano: força dos músculos quando o robô não está fazendo uma ação (0 = mole, 1 = rígido) */
-const SOFT_ARM=.45, SOFT_LEG=.6, SOFT_HEAD=.5;
+const SOFT_ARM=1, SOFT_LEG=1, SOFT_HEAD=1;
 /* juntas: 0 ombroE x, 1 ombroE z, 2 ombroD x, 3 ombroD z, 4 cotoveloE, 5 cotoveloD, 6 quadrilE, 7 quadrilD, 8 joelhoE, 9 joelhoD, 10 cabeça x, 11 cabeça z */
 const PJ_L=[.75,.75,.75,.75,.6,.6,.7,.7,.6,.6,.5,.5];
 const PJ_MIN=[-3.2,-1.9,-3.2,-1.9,-2.4,-2.4,-1.8,-1.8,0,0,-.9,-.7];
@@ -3159,9 +3159,9 @@ function animRobot(r,dt,t){
   if(dt>0){ const h=Math.min(dt,.033), sf=Math.sin(r.face), cf=Math.cos(r.face), af=clamp(ph.ax*sf+ph.az*cf,-30,30)||0, ar=clamp(ph.ax*cf-ph.az*sf,-30,30)||0;
     r.jvx+=(-r.jx*85-r.jvx*4-af*.45)*h; r.jx=clamp(r.jx+r.jvx*h,-.45,.45); r.jvz+=(-r.jz*85-r.jvz*4+ar*.45)*h; r.jz=clamp(r.jz+r.jvz*h,-.45,.45); }
   const ginga=Math.min(1,sp/4)*(r.onGround?1:0)*(1-lie)*(1-r.dk), passo=Math.sin(r.phase)*.2*ginga;
-  const moleX=.25*r.jx*(1-lie)+ginga*.12+(pend?Math.sin(t*3.2+sd)*.12:0), moleZ=.4*passo+.25*r.jz*(1-lie)+(pend?Math.sin(t*2.3+sd)*.1:0);
-  p.body.rotation.x=r.tum+(1-lie)*(ph.bx+Math.sin(t*1.3+sd*2)*.05)*(1-r.dk)+lean*(1-r.dk)+DEITA*r.dk+moleX;
-  p.body.rotation.z=(1-lie)*(ph.bz+Math.sin(t*1.7+sd)*.075)+moleZ;
+  const moleX=0*r.jx+ginga*.04+(pend?Math.sin(t*3.2+sd)*.12:0), moleZ=.2*passo+(pend?Math.sin(t*2.3+sd)*.1:0);
+  p.body.rotation.x=r.tum+(1-lie)*ph.bx*.2*(1-r.dk)+lean*(1-r.dk)+DEITA*r.dk+moleX;
+  p.body.rotation.z=(1-lie)*ph.bz*.2+moleZ;
   /* ---- membros: alvo da animação + músculos com força limitada; o resto é física ---- */
   /* só a ação do momento deixa o membro firme; no resto do tempo ele fica solto e balança com a inércia */
   const hk=r.limp, kk=ph.ks;
@@ -3183,7 +3183,7 @@ function animRobot(r,dt,t){
   phLimbs(r,dt,lie);
   /* os pés ficam no chão enquanto o tronco balança, e a cabeça chacoalha atrás */
   p.legL.rotation.x-=moleX; p.legR.rotation.x-=moleX; p.legL.rotation.z=p.legR.rotation.z=-moleZ;
-  p.head.rotation.x+=-r.jx*1.1-r.jvx*.05; p.head.rotation.z+=r.jz*.5-passo*.8-r.jvz*.05;
+  if(!floppy){ p.head.rotation.x=0; p.head.rotation.z=0; }   /* cabeça firme */
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
   for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):(wk==='katana'?gume*(1-L):0);
@@ -3199,7 +3199,7 @@ function animRobot(r,dt,t){
   if(r.human&&r.alive&&!floppy){ const tg2=viewTarget(r); if(tg2) lk=clamp(wrapPi(Math.atan2(tg2.pos.x-r.pos.x,tg2.pos.z-r.pos.z)-r.face),-1.1,1.1); }
   r.lookY=(r.lookY||0)+(lk-(r.lookY||0))*Math.min(1,dt*10);
   p.head.rotation.x-=r.dk*.95*(1-L);
-  p.capa.rotation.x=-clamp(p.body.rotation.x,0,1.3)*.8*r.dk; p.head.rotation.y=r.lookY*(1-L)+r.tz*.45*(1-lie); p.head.position.z=hz; p.body.rotation.y=twist+r.tz*(1-lie)+passo;
+  p.capa.rotation.x=-clamp(p.body.rotation.x,0,1.3)*.8*r.dk; p.head.rotation.y=r.lookY*(1-L); p.head.position.z=hz; p.body.rotation.y=twist+passo*.3;
   r.squash=Math.max(0,(r.squash||0)-dt*1.8);
   const stch=(!r.onGround&&r.alive)?clamp(Math.abs(r.vel.y)*.012,0,.12):0, sq=r.squash;
   p.root.scale.set(1+sq*.9-stch*.6,1-sq+stch,1+sq*.9-stch*.6).multiplyScalar(p.big||1);
