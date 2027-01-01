@@ -2263,7 +2263,7 @@ function buildScores(){
 function updateScores(){
   robots.forEach(r=>{
     r.scoreEl.classList.toggle('out',!r.alive);
-    r.hitsEl.textContent='golpes '+r.hits+'/'+HITS+(r.wpn?' · Katana':''); r.hitsEl.classList.toggle('rdy',r.hits>=HITS);
+    r.hitsEl.textContent='ferimentos '+r.hits+'/'+HITS+(r.wpn?' · Katana':''); r.hitsEl.classList.toggle('rdy',r.hits>=HITS);
     r.scoreEl.querySelectorAll('b').forEach((b,i)=>b.classList.toggle('on',i<r.wins));
   });
 }
@@ -2471,13 +2471,18 @@ function hitRobot(o,fx,fz,kind,a){
   if(o.grabbing) release(o,'free');
   if(o.grabbedBy) release(o.grabbedBy,'free');
   const fo=((a&&a.forca)||1)*(kind==='katana'||kind==='punch'?.22:1);
-  knock(o,fx,fz,k.s*fo*(pw?1.8:1),k.u*fo*(pw?1.3:1),pw?Math.max(k.st,2):k.st,k.down||pw);
+  const lamina=kind==='katana'||kind==='punch';
+  knock(o,fx,fz,k.s*fo*(pw?1.8:1),lamina?0:k.u*fo*(pw?1.3:1),pw?Math.max(k.st,2):(lamina?0:k.st),pw||(!lamina&&k.down));
   let dano=k.h;
   if(kind==='katana'||kind==='punch'){ dano=ferir(o,a,kind); if(!dano) return; }
   o.hitFlash=.22; o.hits=Math.min(HITS,o.hits+(pw?HITS:dano)); updateScores();
   if(kind!=='punch') burst(o.pos,SANGUE,Math.round(7*qtdSangue())); else burst(o.pos,0xd9c9a8,5);
   impact(o.pos.x-fx*.4,o.pos.y+1.5,o.pos.z-fz*.4,kind==='punch'?0xd9c9a8:SANGUE);
-  if(o.hits>=HITS&&!o.caido){ o.caido=true; knock(o,fx,fz,1.2,1,7,true); pop('CAÍDO!',o,o.css); }
+  if(lamina&&!o.caido){ const f=o.corpo.fer, sem=kind==='katana';
+    const motivo=sem&&f.perna>=2?'PERNA ARRANCADA!':sem&&f.tronco>=2?'GOLPE NO CORAÇÃO!':f.cabeca>=(sem?2:4)?'GOLPE NA CABEÇA!':'';
+    if(motivo){ o.caido=true; o.sangra=10; pop(motivo,o,o.css); knock(o,fx,fz,2,1.5,60,true);
+      if(sem&&f.perna>=2&&ACC.desm!==1){ o.corte=(o.corte|0)|8; burst(o.pos,SANGUE,Math.round(12*qtdSangue()));
+        if(MAP.solid(o.pos.x+.5,o.pos.z)){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.12,.09,.75,8),mat(0x5d626b,{metalness:.5,roughness:.5})); m.rotation.z=Math.PI/2; m.position.set(o.pos.x+.5,.13,o.pos.z+.4); scene.add(m); manchas.push(m); } } } }
   G.shake=Math.max(G.shake,kind==='punch'?.25:.5);
 }
 /* ajuda de mira para jogadores humanos */
@@ -2831,7 +2836,8 @@ function stepRobot0(r,dt,canAct){
   if(r.lowT>0){ r.lowT-=dt; if(r.lowHit&&r.lowT<.24){ r.lowHit=false; lowSweep(r); } }
   r.barCd-=dt; r.grabCd-=dt; r.cheerT-=dt; r.hangCd-=dt;
   if(admFlag('cd',r)){ r.punchCd=r.headCd=r.kickCd=r.dashCd=r.lowCd=r.grabCd=0; }
-  if(r.stun<=0){ r.down=false; if(r.caido){ r.caido=false; r.hits=HITS-2; updateScores(); } }
+  if(r.caido){ r.stun=Math.max(r.stun,1); r.down=true; if(!r.fim){ r.sangra-=dt; if(r.sangra<=0){ r.caido=false; r.morto=true; r.alive=false; if(r.grabbedBy) release(r.grabbedBy,'free'); sfx('ko'); updateScores(); return; } } }
+  if(r.stun<=0) r.down=false;
   if(r.fin){ finPasso(r,dt); return; }
   if(r.grabbedBy){ r.struggle-=dt; if(r.struggle<=0) release(r.grabbedBy,'free'); return; }
   let inp=NOINP;
@@ -3238,7 +3244,7 @@ function animRobot(r,dt,t){
   /* arma de fogo: o cano acompanha o corpo e aponta sempre para a frente (não para cima) */
   const gk=(gun&&!r.cheer&&!r.grabbing)?r.wpn:null;
   for(const wk in p.wpn) p.wpn[wk].rotation.x=(wk===gk)?-(p.armR.rotation.x+p.armR.fore.rotation.x)*(1-L):(wk==='katana'?gume*(1-L):0);
-  p.armL.fore.scale.setScalar((r.corte|0)&1?.001:1); p.armR.fore.scale.setScalar((r.corte|0)&2?.001:1);
+  p.armL.fore.scale.setScalar((r.corte|0)&1?.001:1); p.armR.fore.scale.setScalar((r.corte|0)&2?.001:1); p.legR.shin.scale.setScalar((r.corte|0)&8?.001:1);
   if(r.idx===G.me&&!G.attract) quadroCorpo(r);
   p.cabo.visible=r.wpn!=='katana'; p.wpn.katana.scale.y=espDe(r).len;
   /* abaixado: o quadril desce o quanto as pernas dobraram, com os pés no chão */
