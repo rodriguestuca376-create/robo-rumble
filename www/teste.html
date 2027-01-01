@@ -141,7 +141,10 @@ const MEMBROS=[[2,'omD','coD'],[3,'coD','maD'],[4,'omE','coE'],[5,'coE','maE'],[
 function veste(b,n){
   const K=persKit(n), v=K.piv;
   const ossos=K.inv.map(()=>{ const o=new THREE.Bone(); o.matrixAutoUpdate=false; return o; });
-  const sk=new THREE.SkinnedMesh(K.geo,new THREE.MeshStandardMaterial({map:K.tex,color:new THREE.Color(1.2,1.2,1.2),roughness:.6,metalness:.05,skinning:true,side:THREE.DoubleSide}));
+  /* cópia da malha para cada boneco, para dar para tirar o membro cortado sem sobrar fio */
+  const geo=new THREE.BufferGeometry(); for(const a of ['position','normal','uv','skinWeight']) geo.setAttribute(a,K.geo.attributes[a]);
+  geo.setAttribute('skinIndex',K.geo.attributes.skinIndex.clone()); geo.setIndex([...Array(K.geo.attributes.position.count).keys()]);
+  const sk=new THREE.SkinnedMesh(geo,new THREE.MeshStandardMaterial({map:K.tex,color:new THREE.Color(1.2,1.2,1.2),roughness:.6,metalness:.05,skinning:true,side:THREE.DoubleSide}));
   sk.castShadow=true; sk.frustumCulled=false; sk.bind(new THREE.Skeleton(ossos,K.inv),new THREE.Matrix4()); S.add(sk);
   let capa=null; if(n===0){ capa=capaNova(); capa.matrixAutoUpdate=false; S.add(capa); }
   /* um pedaço solto por membro, com a mesma armadura, já nas medidas do osso */
@@ -155,9 +158,17 @@ function veste(b,n){
     m.castShadow=true; m.matrixAutoUpdate=false; m.visible=false; m.frustumCulled=false;
     const carne=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),new THREE.MeshStandardMaterial({color:0x430303,roughness:.75})), toco=carne.clone(); carne.visible=toco.visible=false;
     S.add(m,carne,toco); pecas[k]={m,carne,toco}; }
-  return {K,v,ossos,sk,capa,pecas};
+  return {K,v,ossos,sk,capa,pecas,cortes:''};
 }
 const cortado=(b,i,j)=>!b.L.find(l=>l.i===i&&l.j===j).on;
+/* tira do corpo os triângulos do membro cortado e passa o que sobrar da junta para o osso de cima */
+function apara(r,fora){
+  const si=r.K.geo.attributes.skinIndex.array, sw=r.K.geo.attributes.skinWeight.array, novo=r.sk.geometry.attributes.skinIndex, nv=r.K.geo.attributes.position.count, idx=[];
+  const pai=k=>{ while(fora.has(k)) k=k%2?k-1:0; return k; };
+  for(let f=0;f<nv;f+=3){ let w=0; for(let c=f;c<f+3;c++) for(let q=0;q<4;q++) if(fora.has(si[c*4+q])) w+=sw[c*4+q]/3; if(w<=.5) idx.push(f,f+1,f+2); }
+  for(let i=0;i<si.length;i++) novo.array[i]=pai(si[i]);
+  novo.needsUpdate=true; r.sk.geometry.setIndex(idx);
+}
 function mexe(b){
   const P=b.P, r=b.roupa, v=r.v, o=r.ossos;
   const lado=V().subVectors(P.omE.p,P.omD.p).normalize(), cima=V().subVectors(P.pes.p,P.qd.p).normalize(), fr=V().crossVectors(lado,cima).normalize();
@@ -166,6 +177,7 @@ function mexe(b){
   o[0].matrixWorld.compose(base,qt,V(ESC,sy,ESC)); o[10].matrixWorld.copy(o[0].matrixWorld);
   const pescoco=V(...v.head).applyMatrix4(o[0].matrixWorld), dc=V().subVectors(P.cab.p,P.pes.p).normalize();
   o[1].matrixWorld.compose(pescoco,new THREE.Quaternion().setFromUnitVectors(cima,dc).multiply(qt),V(ESC,ESC,ESC));
+  const fora=new Set();
   for(const [k,i,j] of MEMBROS){
     const a=P[i].p, c=P[j].p, y=V().subVectors(a,c).normalize(), x=V().crossVectors(y,fr); if(x.lengthSq()<1e-4) x.copy(lado); x.normalize(); const z=V().crossVectors(x,y);
     const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
@@ -173,10 +185,11 @@ function mexe(b){
     let comp=b.L.find(l=>l.i===i&&l.j===j).d, orig=.6;
     if(k===2) orig=v.foreL; else if(k===3) orig=v.maoL; else if(k===4) orig=v.foreR; else if(k===5) orig=v.maoR; else if(k===6) orig=v.shinL; else if(k===8) orig=v.shinR; else { comp+=.07; orig=.7+(k===7?v.legL[1]-v.shinL:v.legR[1]-v.shinR); }
     const esc=V(ESC,comp/orig,ESC), pc=r.pecas[k];
-    o[k].matrixWorld.compose(a,q,solto?V(1e-4,1e-4,1e-4):esc);
+    o[k].matrixWorld.compose(a,q,esc); if(solto) fora.add(k);
     pc.m.visible=!!solto; pc.carne.visible=pc.toco.visible=cortado(b,i,j);
     if(solto){ const ini=c.clone().addScaledVector(y,comp); pc.m.matrix.compose(ini,q,esc); pc.carne.position.copy(ini); pc.toco.position.copy(a); }
   }
+  const chave=[...fora].join(); if(chave!==r.cortes){ r.cortes=chave; apara(r,fora); }
   if(r.capa) r.capa.matrixWorld.copy(o[0].matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0,r.K.capa[0],r.K.capa[1]));
 }
 
@@ -202,7 +215,7 @@ function Boneco(x,z,face,cor,humano){
   else { peca(new THREE.CylinderGeometry(.06,.06,.018,16),ouro,.062); peca(new THREE.CylinderGeometry(.026,.026,.03,10),ferro,-.16); }
   peca(new THREE.CylinderGeometry(.022,.022,.21,8),couro,-.045); for(let y=-.13;y<.05;y+=.04) peca(new THREE.TorusGeometry(.023,.005,5,10),M(humano?0x571018:0x15151c),y).rotation.x=Math.PI/2;
   S.add(e); b.obj=e;
-  b.tiraMalhas=()=>{ Object.values(b.roupa.pecas).forEach(p=>{ S.remove(p.m,p.carne,p.toco); p.m.geometry.dispose(); }); S.remove(e,b.roupa.sk); if(b.roupa.capa) S.remove(b.roupa.capa); b.roupa.sk.material.dispose(); };
+  b.tiraMalhas=()=>{ Object.values(b.roupa.pecas).forEach(p=>{ S.remove(p.m,p.carne,p.toco); p.m.geometry.dispose(); }); S.remove(e,b.roupa.sk); if(b.roupa.capa) S.remove(b.roupa.capa); b.roupa.sk.material.dispose(); b.roupa.sk.geometry.dispose(); };
   return b;
 }
 /* ---------- sangue ---------- */
