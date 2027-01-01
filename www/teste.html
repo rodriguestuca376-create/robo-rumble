@@ -75,10 +75,6 @@ const OSSOS=[['pes','cab',.07],['pes','qd',.2],['omE','coE',.08],['coE','maE',.0
 const RIGIDOS=[['pes','omE'],['pes','omD'],['omE','omD'],['qd','quE'],['qd','quD'],['quE','quD'],['omE','qd'],['omD','qd'],['omE','quE'],['omD','quD'],['pes','quE'],['pes','quD'],['cab','omE'],['cab','omD']];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const LAM=1.05; /* comprimento da lâmina */
-function capsula(raio,comp,mt){ const g=new THREE.Group(), c=new THREE.Mesh(new THREE.CylinderGeometry(raio*.85,raio,1,10),mt); c.castShadow=true; g.add(c);
-  const e=new THREE.SphereGeometry(raio,10,8); const a=new THREE.Mesh(e,mt), b=new THREE.Mesh(e,mt); a.castShadow=b.castShadow=true; g.add(a,b); S.add(g); g.userData={c,a,b}; return g; }
-function poeCapsula(g,p,q){ const u=g.userData, d=q.clone().sub(p), l=d.length()||1e-4; g.position.copy(p).addScaledVector(d,.5); g.quaternion.setFromUnitVectors(V(0,1,0),d.divideScalar(l)); u.c.scale.y=l; u.a.position.y=-l/2; u.b.position.y=l/2; }
-
 /* ---------- armaduras: a malha do jogo segue os pontos do boneco ---------- */
 function deB64(t){ const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; }
 const PKIT=[];
@@ -123,7 +119,18 @@ function veste(b,n){
   const sk=new THREE.SkinnedMesh(K.geo,new THREE.MeshStandardMaterial({map:K.tex,color:new THREE.Color(1.2,1.2,1.2),roughness:.6,metalness:.05,skinning:true,side:THREE.DoubleSide}));
   sk.castShadow=true; sk.frustumCulled=false; sk.bind(new THREE.Skeleton(ossos,K.inv),new THREE.Matrix4()); S.add(sk);
   let capa=null; if(n===0){ capa=capaNova(); capa.matrixAutoUpdate=false; S.add(capa); }
-  return {K,v,ossos,sk,capa};
+  /* um pedaço solto por membro, com a mesma armadura, já nas medidas do osso */
+  const g=K.geo.attributes, si=g.skinIndex.array, sw=g.skinWeight.array, nv=g.position.count, pecas={};
+  for(const [k] of MEMBROS){ const idx=[];
+    for(let f=0;f<nv;f+=3){ let w=0; for(let c=f;c<f+3;c++) for(let q=0;q<4;q++) if(si[c*4+q]===k) w+=sw[c*4+q]/3; if(w>.5) idx.push(f,f+1,f+2); }
+    const geo=new THREE.BufferGeometry();
+    for(const nome of ['position','normal','uv']){ const a=g[nome], t=a.itemSize, out=new Float32Array(idx.length*t); idx.forEach((c,i)=>out.set(a.array.subarray(c*t,c*t+t),i*t)); geo.setAttribute(nome,new THREE.BufferAttribute(out,t)); }
+    geo.applyMatrix4(K.inv[k]);
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:K.tex,color:new THREE.Color(1.2,1.2,1.2),roughness:.6,metalness:.05,side:THREE.DoubleSide}));
+    m.castShadow=true; m.matrixAutoUpdate=false; m.visible=false; m.frustumCulled=false;
+    const carne=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),new THREE.MeshStandardMaterial({color:0x430303,roughness:.75})), toco=carne.clone(); carne.visible=toco.visible=false;
+    S.add(m,carne,toco); pecas[k]={m,carne,toco}; }
+  return {K,v,ossos,sk,capa,pecas};
 }
 const cortado=(b,i,j)=>!b.L.find(l=>l.i===i&&l.j===j).on;
 function mexe(b){
@@ -140,7 +147,10 @@ function mexe(b){
     const pai=k%2?MEMBROS[k-3]:null, solto=cortado(b,i,j)||(pai&&cortado(b,pai[1],pai[2]));
     let comp=b.L.find(l=>l.i===i&&l.j===j).d, orig=.6;
     if(k===2) orig=v.foreL; else if(k===3) orig=v.maoL; else if(k===4) orig=v.foreR; else if(k===5) orig=v.maoR; else if(k===6) orig=v.shinL; else if(k===8) orig=v.shinR; else { comp+=.07; orig=.7+(k===7?v.legL[1]-v.shinL:v.legR[1]-v.shinR); }
-    o[k].matrixWorld.compose(a,q,solto?V(1e-4,1e-4,1e-4):V(ESC,comp/orig,ESC));
+    const esc=V(ESC,comp/orig,ESC), pc=r.pecas[k];
+    o[k].matrixWorld.compose(a,q,solto?V(1e-4,1e-4,1e-4):esc);
+    pc.m.visible=!!solto; pc.carne.visible=pc.toco.visible=cortado(b,i,j);
+    if(solto){ const ini=c.clone().addScaledVector(y,comp); pc.m.matrix.compose(ini,q,esc); pc.carne.position.copy(ini); pc.toco.position.copy(a); }
   }
   if(r.capa) r.capa.matrixWorld.copy(o[0].matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0,r.K.capa[0],r.K.capa[1]));
 }
@@ -158,8 +168,7 @@ function Boneco(x,z,face,cor,humano){
   /* espada: punho preso na mão direita, ponta com peso próprio */
   const h=P.maD.p.clone(), t=h.clone().add(V(Math.sin(face)*.5,.85,Math.cos(face)*.5).normalize().multiplyScalar(LAM));
   P.pon={p:t,o:t.clone(),m:.45,r:.02}; b.espada={a:P.maD,b:P.pon,d:LAM,on:true}; L.push(b.espada);
-  const aco=M(0x6f737c,.6,.45), couro=M(0x3a2a1c);
-  b.malhas=OSSOS.map(([i,j,r])=>({i,j,d:dist(POSE[i],POSE[j]),g:capsula(r,1,aco)}));
+  const couro=M(0x3a2a1c);
   b.roupa=veste(b,humano?0:1);
   const e=new THREE.Group(), fio=M(0xdfe5ee,.85,.22), peca=(g,mt,y,x=0)=>{ const o=new THREE.Mesh(g,mt); o.position.set(x,y,0); o.castShadow=true; e.add(o); return o; };
   const forma=new THREE.Shape(); if(humano){ forma.moveTo(-.032,0); forma.lineTo(.032,0); forma.lineTo(.024,LAM-.12); forma.lineTo(0,LAM); forma.lineTo(-.024,LAM-.12); } else { forma.moveTo(-.022,0); forma.lineTo(.022,0); forma.quadraticCurveTo(.035,LAM*.6,.075,LAM); forma.quadraticCurveTo(0,LAM*.72,-.022,0); }
@@ -168,7 +177,7 @@ function Boneco(x,z,face,cor,humano){
   else { peca(new THREE.CylinderGeometry(.06,.06,.018,16),ouro,.062); peca(new THREE.CylinderGeometry(.026,.026,.03,10),ferro,-.16); }
   peca(new THREE.CylinderGeometry(.022,.022,.21,8),couro,-.045); for(let y=-.13;y<.05;y+=.04) peca(new THREE.TorusGeometry(.023,.005,5,10),M(humano?0x571018:0x15151c),y).rotation.x=Math.PI/2;
   S.add(e); b.obj=e;
-  b.tiraMalhas=()=>{ b.malhas.forEach(m=>S.remove(m.g)); S.remove(e,b.roupa.sk); if(b.roupa.capa) S.remove(b.roupa.capa); b.roupa.sk.material.dispose(); };
+  b.tiraMalhas=()=>{ Object.values(b.roupa.pecas).forEach(p=>{ S.remove(p.m,p.carne,p.toco); p.m.geometry.dispose(); }); S.remove(e,b.roupa.sk); if(b.roupa.capa) S.remove(b.roupa.capa); b.roupa.sk.material.dispose(); };
   return b;
 }
 /* ---------- sangue ---------- */
@@ -187,7 +196,7 @@ function musculos(b,inp,t){
   const apoiado=Math.abs(meio.x)<MEIA+.15&&meio.y>.45;
   b.pe=b.vida&&b.pernas&&apoiado&&!b.caido?Math.min(1,b.pe+DT*.8):0;
   if(!b.vida||b.caido) return;
-  b.cx+=(meio.x-b.cx)*.08; b.cz+=(meio.z-b.cz)*.08;   /* empurrão move o boneco */
+  const inc=.08*(b.ag||0); b.cx+=(meio.x-Math.sin(b.face)*inc-b.cx)*.08; b.cz+=(meio.z-Math.cos(b.face)*inc-b.cz)*.08;   /* empurrão move o boneco */
   const f=b.pe, anda=Math.hypot(inp.x,inp.z);
   b.cx+=inp.x*1.7*DT*f*(1-.5*(b.ag||0)); b.cz+=inp.z*1.7*DT*f*(1-.5*(b.ag||0)); b.passo=(b.passo||0)+anda*DT*8;
   b.ag=(b.ag||0)+((inp.agacha?1:0)-(b.ag||0))*.07; const ag=b.ag;
@@ -255,20 +264,22 @@ let botao=false, yaw=0, pitch=0; const gira=(dx,dy)=>{ yaw-=dx*.0032; pitch=clam
 addEventListener('keydown',e=>{ if(e.ctrlKey) e.preventDefault(); teclas.add(e.code); }); addEventListener('blur',()=>teclas.clear()); addEventListener('beforeunload',e=>{ if(teclas.has('ControlLeft')||teclas.has('ControlRight')){ e.preventDefault(); e.returnValue=''; } }); addEventListener('keyup',e=>teclas.delete(e.code)); addEventListener('contextmenu',e=>e.preventDefault());
 const move=(dx,dy)=>{ maoH.x=clamp(maoH.x+dx/170,-1,1); maoH.y=clamp(maoH.y-dy/170,-1,1); };
 const tela=R.domElement;
-const dedo='ontouchstart' in window, trava=document.getElementById('trava'); let pausado=false, jaTravou=false;
+const dedo=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches, trava=document.getElementById('trava'); let pausado=false, jaTravou=false;
 const solto=v=>{ pausado=v; trava.style.display=v?'flex':'none'; if(v){ teclas.clear(); maoH.on=false; } };
 /* se o navegador não deixar prender o mouse (prévia, moldura), joga solto mesmo */
-const semTrava=()=>{ if(!jaTravou) solto(false); };
-function prendeMouse(){ if(!tela.requestPointerLock) return semTrava(); try{ const p=tela.requestPointerLock(); if(p&&p.catch) p.catch(semTrava); }catch(e){ semTrava(); }
-  if(document.documentElement.requestFullscreen&&!document.fullscreenElement) document.documentElement.requestFullscreen().then(()=>navigator.keyboard&&navigator.keyboard.lock&&navigator.keyboard.lock(['KeyW'])).catch(()=>{}); }
+const semTrava=()=>{ if(jaTravou) return; solto(false); fala('O navegador não deixou prender o mouse: abra o link no Chrome',5); };
+function travar(){ if(document.pointerLockElement===tela) return; if(!tela.requestPointerLock) return semTrava(); try{ const p=tela.requestPointerLock(); if(p&&p.catch) p.catch(semTrava); }catch(e){ semTrava(); } }
+/* prende o mouse já no clique e depois entra em tela cheia */
+function prendeMouse(){ travar(); const el=document.documentElement;
+  if(el.requestFullscreen&&!document.fullscreenElement) el.requestFullscreen().then(()=>{ navigator.keyboard&&navigator.keyboard.lock&&navigator.keyboard.lock(['KeyW']).catch(()=>{}); travar(); }).catch(()=>{}); }
 trava.addEventListener('click',prendeMouse);
 document.addEventListener('pointerlockchange',()=>{ if(document.pointerLockElement===tela){ jaTravou=true; solto(false); } else if(jaTravou) solto(true); });
 document.addEventListener('pointerlockerror',semTrava);
 if(!dedo) solto(true);
-tela.addEventListener('mousedown',e=>{ if(e.button===0||e.button===2){ maoH.on=true; if(!document.pointerLockElement&&!dedo) prendeMouse(); } });
+tela.addEventListener('mousedown',e=>{ if(e.button===0||e.button===2){ maoH.on=true; if(!document.pointerLockElement) travar(); } });
 addEventListener('mouseup',()=>{ maoH.on=false; }); addEventListener('mousemove',e=>{ const dx=clamp(e.movementX||0,-150,150), dy=clamp(e.movementY||0,-150,150); if(maoH.on) move(dx,dy); else gira(dx,dy); });
 const $=id=>document.getElementById(id);
-if('ontouchstart' in window){ $('r').style.display=$('joy').style.display=$('ag').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
+if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
 function toque(el,ini,mov,fim){ let id=null,x=0,y=0; el.addEventListener('pointerdown',e=>{ id=e.pointerId; x=e.clientX; y=e.clientY; el.setPointerCapture(id); ini(e); }); el.addEventListener('pointermove',e=>{ if(e.pointerId===id){ mov(e.clientX-x,e.clientY-y,e); x=e.clientX; y=e.clientY; } }); const f=e=>{ if(e.pointerId===id){ id=null; fim(); } }; el.addEventListener('pointerup',f); el.addEventListener('pointercancel',f); }
 toque(tela,e=>{},(dx,dy,e)=>{ if(e.pointerType!=='mouse') gira(dx*1.6,dy*1.6); },()=>{});
 toque($('ag'),()=>botao=true,()=>{},()=>botao=false);
@@ -309,7 +320,6 @@ function passo(){
 }
 function desenha(){
   for(const b of [eu,bot]){ const P=b.P;
-    for(const m of b.malhas){ const solto=cortado(b,m.i,m.j); m.g.visible=solto; if(solto){ const d=V().subVectors(P[m.i].p,P[m.j].p).setLength(m.d*.8); poeCapsula(m.g,P[m.j].p,P[m.j].p.clone().add(d)); } }
     mexe(b);
     b.obj.position.copy(P.maD.p); b.obj.quaternion.setFromUnitVectors(V(0,1,0),V().subVectors(P.pon.p,P.maD.p).normalize());
   }
