@@ -7,13 +7,13 @@ canvas{display:block}
 #msg{position:fixed;left:0;right:0;top:16%;text-align:center;font:bold 34px Georgia;text-shadow:0 3px 8px #000;pointer-events:none}
 #info{position:fixed;left:10px;top:8px;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none;line-height:1.5}
 .b{position:fixed;width:74px;height:74px;border-radius:50%;background:#2419;border:2px solid #d8b15a;display:none;align-items:center;justify-content:center;font-weight:bold}
-#r{right:18px;bottom:22px}#ag{right:108px;bottom:22px;font-size:11px}#joy{left:24px;bottom:24px;width:120px;height:120px}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
+#r{right:18px;bottom:22px}#es{right:18px;bottom:108px;font-size:11px}#ag{right:108px;bottom:22px;font-size:11px}#joy{left:24px;bottom:24px;width:120px;height:120px}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
 #trava{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0008;z-index:5;cursor:pointer;text-align:center}
 #trava b{display:block;font:bold 30px Georgia;color:#e8c36a;text-shadow:0 3px 8px #000}#trava span{font-size:14px}
 </style></head><body>
 <div id="trava"><div><b>CLIQUE PARA JOGAR</b><span>o mouse fica preso na tela · Esc solta</span></div></div>
-<div id="msg"></div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · segure o botão do mouse e arraste: mover a espada<br>Corte rápido com a ponta da lâmina machuca mais</div>
-<div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="re">Recomeçar</div>
+<div id="msg"></div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar<br>Corte rápido com a ponta da lâmina machuca mais</div>
+<div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="re">Recomeçar</div>
 <script src="three.min.js"></script>
 <script src="modelos/pers2.js"></script>
 <script src="modelos/pers4.js"></script>
@@ -227,7 +227,7 @@ function musculos(b,inp,t){
   b.ag=(b.ag||0)+((inp.agacha?1:0)-(b.ag||0))*.07; const ag=b.ag;
   for(const k in POSE){
     let v=V(...POSE[k]), forca=k==='qd'?.07:k==='pes'?.055:k==='cab'?.04:(k[0]==='o'?.04:.022);
-    if(k==='maD'||k==='coD'){ if(!b.bracoD) continue; const alvo=b.mao; v=k==='maD'?alvo.clone():V(-.23,1.45,0).lerp(alvo,.5).add(V(-.12,-.12,-.02)); forca=.035; }
+    if(k==='maD'||k==='coD'){ if(!b.bracoD) continue; const alvo=b.mao; v=k==='maD'?alvo.clone():V(-.23,1.45,0).lerp(alvo,.5).add(V(-.12,-.12,-.02)); forca=b.estoca?.07:.035; }
     if((k==='maE'||k==='coE')&&!b.bracoE) continue;
     if(k.startsWith('pe')||k.startsWith('jo')){ const fase=b.passo+(k.endsWith('E')?0:Math.PI), amp=Math.min(1,anda); const lev=Math.max(0,Math.cos(fase));
       v.z+=Math.sin(fase)*.3*amp*(k.startsWith('pe')?1:.6); v.y+=lev*amp*(k.startsWith('pe')?.16:.08); forca=.03; }
@@ -235,8 +235,8 @@ function musculos(b,inp,t){
     puxa(P[k],b.mundo(v),forca*f);
   }
   /* a lâmina tende a apontar para fora, com atraso: é isso que dá o peso */
-  if(b.bracoD){ const m=b.mao, dir=V((m.x+.18)*1.5,(m.y-1.1)*1.7+.75,.75).normalize().multiplyScalar(LAM);
-    puxa(P.pon,P.maD.p.clone().add(V(dir.x*Math.cos(b.face)+dir.z*Math.sin(b.face),dir.y,-dir.x*Math.sin(b.face)+dir.z*Math.cos(b.face))),.014); }
+  if(b.bracoD&&!b.crav){ const m=b.mao, dir=(b.estoca?V(.08,0,1):V((m.x+.18)*1.5,(m.y-1.1)*1.7+.75,.75)).normalize().multiplyScalar(LAM);
+    puxa(P.pon,P.maD.p.clone().add(V(dir.x*Math.cos(b.face)+dir.z*Math.sin(b.face),dir.y,-dir.x*Math.sin(b.face)+dir.z*Math.cos(b.face))),b.estoca?.09:.014); }
 }
 function integra(b){
   for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.985:(b.vida&&!b.caido?.955:.99);
@@ -265,7 +265,14 @@ function fere(v,i,j,onde,vel){
   if(parte==='tronco'&&v.fer.tronco>=2){ v.vida=0; fala('Golpe no coração!'); }
   if(parte==='cabeca'&&v.fer.cabeca>=2){ v.vida=0; fala('Golpe na cabeça!'); }
 }
+/* espada cravada: atravessa o corpo e só sai quando a mão puxa para trás */
+function cravada(a){ const c=a.crav, l=c.l, h=a.P.maD.p, alvo=l.a.p.clone().lerp(l.b.p,c.t).add(c.off), d=V().subVectors(alvo,h), n=d.length();
+  if(!a.bracoD||!l.on||n>LAM*.93||(!a.estoca&&(c.t0+=DT)>.9&&n>LAM*.6)||c.t0>4){ sangue(alvo,14); som(220,.15,'sawtooth',.1); a.crav=null; a.folga=.5; return; }
+  a.P.pon.p.copy(h).addScaledVector(d,LAM/(n||1)); a.P.pon.o.copy(a.P.pon.p);
+  if(Math.random()<.06) sangue(alvo,1); }
 function laminas(a,v){
+  if(a.crav) return cravada(a);
+  a.folga=(a.folga||0)-DT;
   if(!a.bracoD) return;
   const h=a.P.maD.p, t=a.P.pon.p, d=V().subVectors(t,h), i0=h.clone().addScaledVector(d,.18);
   const vt=V().subVectors(t,a.P.pon.p.clone().set(a.P.pon.o.x,a.P.pon.o.y,a.P.pon.o.z));
@@ -277,20 +284,26 @@ function laminas(a,v){
     const k=perto(i0,t,l.a.p,l.b.p); if(k.d>r+.025) continue;
     const va=V().subVectors(a.P.pon.p,a.P.pon.o).multiplyScalar(.25+.75*(.18+.82*k.s)).add(V().subVectors(h,a.P.maD.o).multiplyScalar(1-k.s));
     const vb=V().subVectors(l.a.p,l.a.o).lerp(V().subVectors(l.b.p,l.b.o),k.t), vel=va.sub(vb).length()/DT;
+    const eixo=va.dot(d.clone().normalize())/DT;
+    if(a.folga<=0&&k.s>.45&&eixo>(a.estoca?.9:2.2)&&(v.vida||vel>2)){
+      const parte=parteDe(i,j);
+      if(v.arm[parte]>0){ if(v.imune<=0){ v.imune=.55; fere(v,i,j,k.y,vel); } a.folga=.5; }
+      else { a.crav={l,t:k.t,off:k.x.clone().sub(k.y).multiplyScalar(.4),t0:0}; v.imune=.55; fere(v,i,j,k.y,7); sangue(k.y,12); if(v.vida) fala('Atravessou!'); return; }
+    }
     const n=k.y.clone().sub(k.x); if(n.lengthSq()<1e-6) n.set(0,0,1); n.normalize(); const fora=r+.025-k.d;
-    empurra(l.a,n.clone().multiplyScalar(fora*(1-k.t)*.3)); empurra(l.b,n.clone().multiplyScalar(fora*k.t*.3)); empurra(a.P.pon,n.clone().multiplyScalar(-fora*.5*k.s));
+    empurra(l.a,n.clone().multiplyScalar(fora*(1-k.t)*.3)); empurra(l.b,n.clone().multiplyScalar(fora*k.t*.3)); if(vel<2.5) empurra(a.P.pon,n.clone().multiplyScalar(-fora*.5*k.s));
     if(vel>3.2&&v.imune<=0&&(v.vida||vel>4)){ v.imune=.55; fere(v,i,j,k.y,vel); }
   }
 }
 function afasta(a,b){ for(const i of ['qd','pes','cab','quE','quD']) for(const j of ['qd','pes','cab','quE','quD']){ const d=V().subVectors(b.P[j].p,a.P[i].p), n=d.length(); if(n<.3&&n>1e-4){ d.multiplyScalar((.3-n)/n*.25); a.P[i].p.sub(d); b.P[j].p.add(d); } } }
 
 /* ---------- controles ---------- */
-let botao=false, yaw=0, pitch=0; const gira=(dx,dy)=>{ yaw-=dx*.0032; pitch=clamp(pitch+dy*.003,-.35,.8); }; const teclas=new Set(), maoH={x:0,y:0,on:false}, joy={x:0,z:0};
+let botaoDir=false, botaoE=false, botao=false, yaw=0, pitch=0; const gira=(dx,dy)=>{ yaw-=dx*.0032; pitch=clamp(pitch+dy*.003,-.35,.8); }; const teclas=new Set(), maoH={x:0,y:0,on:false}, joy={x:0,z:0};
 addEventListener('keydown',e=>{ if(e.ctrlKey) e.preventDefault(); teclas.add(e.code); }); addEventListener('blur',()=>teclas.clear()); addEventListener('beforeunload',e=>{ if(teclas.has('ControlLeft')||teclas.has('ControlRight')){ e.preventDefault(); e.returnValue=''; } }); addEventListener('keyup',e=>teclas.delete(e.code)); addEventListener('contextmenu',e=>e.preventDefault());
 const move=(dx,dy)=>{ maoH.x=clamp(maoH.x+dx/170,-1,1); maoH.y=clamp(maoH.y-dy/170,-1,1); };
 const tela=R.domElement;
 const dedo=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches, trava=document.getElementById('trava'); let pausado=false, jaTravou=false;
-const solto=v=>{ pausado=v; trava.style.display=v?'flex':'none'; if(v){ teclas.clear(); maoH.on=false; } };
+const solto=v=>{ pausado=v; trava.style.display=v?'flex':'none'; if(v){ teclas.clear(); maoH.on=false; botaoDir=false; } };
 /* se o navegador não deixar prender o mouse (prévia, moldura), joga solto mesmo */
 const semTrava=()=>{ if(jaTravou) return; solto(false); fala('O navegador não deixou prender o mouse: abra o link no Chrome',5); };
 function travar(){ if(document.pointerLockElement===tela) return; if(!tela.requestPointerLock) return semTrava(); try{ const p=tela.requestPointerLock(); if(p&&p.catch) p.catch(semTrava); }catch(e){ semTrava(); } }
@@ -301,12 +314,13 @@ trava.addEventListener('click',prendeMouse);
 document.addEventListener('pointerlockchange',()=>{ if(document.pointerLockElement===tela){ jaTravou=true; solto(false); } else if(jaTravou) solto(true); });
 document.addEventListener('pointerlockerror',semTrava);
 if(!dedo) solto(true);
-tela.addEventListener('mousedown',e=>{ if(e.button===0||e.button===2){ maoH.on=true; if(!document.pointerLockElement) travar(); } });
-addEventListener('mouseup',()=>{ maoH.on=false; }); addEventListener('mousemove',e=>{ const dx=clamp(e.movementX||0,-150,150), dy=clamp(e.movementY||0,-150,150); if(maoH.on) move(dx,dy); else gira(dx,dy); });
+tela.addEventListener('mousedown',e=>{ if(e.button===2) botaoDir=true; if(e.button===0||e.button===2){ if(e.button===0) maoH.on=true; if(!document.pointerLockElement) travar(); } });
+addEventListener('mouseup',e=>{ if(e.button===2) botaoDir=false; else maoH.on=false; }); addEventListener('mousemove',e=>{ const dx=clamp(e.movementX||0,-150,150), dy=clamp(e.movementY||0,-150,150); if(maoH.on) move(dx,dy); else gira(dx,dy); });
 const $=id=>document.getElementById(id);
-if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
+if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display=$('es').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
 function toque(el,ini,mov,fim){ let id=null,x=0,y=0; el.addEventListener('pointerdown',e=>{ id=e.pointerId; x=e.clientX; y=e.clientY; el.setPointerCapture(id); ini(e); }); el.addEventListener('pointermove',e=>{ if(e.pointerId===id){ mov(e.clientX-x,e.clientY-y,e); x=e.clientX; y=e.clientY; } }); const f=e=>{ if(e.pointerId===id){ id=null; fim(); } }; el.addEventListener('pointerup',f); el.addEventListener('pointercancel',f); }
 toque(tela,e=>{},(dx,dy,e)=>{ if(e.pointerType!=='mouse') gira(dx*1.6,dy*1.6); },()=>{});
+toque($('es'),()=>botaoE=true,()=>{},()=>botaoE=false);
 toque($('ag'),()=>botao=true,()=>{},()=>botao=false);
 toque($('r'),()=>maoH.on=true,(dx,dy)=>move(dx*1.4,dy*1.4),()=>maoH.on=false);
 const vaiJoy=e=>{ const r=$('joy').getBoundingClientRect(); joy.x=clamp((e.clientX-r.left-60)/45,-1,1); joy.z=clamp((e.clientY-r.top-60)/45,-1,1); };
@@ -334,6 +348,7 @@ function passo(){
   const meu={agacha,x:clamp(k('KeyD')-k('KeyA')+joy.x,-1,1),z:clamp(k('KeyS')-k('KeyW')+joy.z,-1,1)};
   if(!maoH.on){ maoH.x*=.97; maoH.y*=.97; }
   eu.mao.set(-.18-maoH.x*.62,1.12+maoH.y*.68,.38+(maoH.on?.12:0)-Math.abs(maoH.x)*.08);
+  eu.estoca=!!(botaoDir||botaoE||teclas.has('Space'))&&eu.vida&&!eu.caido; if(eu.estoca) eu.mao.set(-.1-maoH.x*.4,1.3+maoH.y*.4-(eu.ag||0)*.4,.78);
   const dele=comandoBot(DT);
   /* o andar segue a câmera */
   { const x=meu.x, z=meu.z; meu.x=x*Math.cos(yaw)+z*Math.sin(yaw); meu.z=-x*Math.sin(yaw)+z*Math.cos(yaw); }
