@@ -76,15 +76,46 @@ for(const s of [-1,1]){ caixa(19,14,1,fundo,0,-4,s*(FIM+2)); for(let x=-8;x<=8;x
   for(const x of [-1,1]){ const t=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.4,15,16),torre); t.position.set(x*3.4,-2,s*(FIM+1.6)); S.add(t); const c=new THREE.Mesh(new THREE.ConeGeometry(1.6,2.2,16),M(0x5c2a22)); c.position.set(x*3.4,6.6,s*(FIM+1.6)); S.add(c); }
   caixa(2.4,2.8,.12,M(0x140c07),0,1.4,s*(FIM+1.46)); for(let x=-1;x<=1.01;x+=.4) caixa(.07,2.8,.06,ferro,x,1.4,s*(FIM+1.38)); for(const y of [.5,1.5,2.5]) caixa(2.4,.07,.06,ferro,0,y,s*(FIM+1.38));
 }
+const RUIDO=`float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p){ float a=0., k=.55; for(int i=0;i<4;i++){ a+=k*n(p); p=p*2.03+7.1; k*=.5; } return a; }`, tempo={value:0};
+/* labareda: três placas cruzadas com o desenho da chama subindo */
+const chamaM=new THREE.ShaderMaterial({uniforms:{t:tempo},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+  vertexShader:'varying vec2 u; varying float s; void main(){ u=uv; vec4 w=modelMatrix*vec4(position,1.); s=w.x*3.1+w.z*1.7; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader:`precision mediump float; uniform float t; varying vec2 u; varying float s;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p){ float a=0., k=.55; for(int i=0;i<4;i++){ a+=k*n(p); p=p*2.03+7.1; k*=.5; } return a; }
+  void main(){ float r=fb(vec2(u.x*3.+s,u.y*2.6-t*2.6)), x=(u.x-.5)*2.+(r-.55)*u.y*1.3;
+    float f=1.-smoothstep(.0,1.,abs(x)/max(.05,(1.-u.y)*.95));
+    f*=smoothstep(0.,.12,u.y)*(1.-smoothstep(.45,1.,u.y+(.55-r)*.6));
+    vec3 cor=mix(vec3(.9,.12,.0),vec3(1.,.55,.05),smoothstep(.15,.6,f)); cor=mix(cor,vec3(1.,.93,.6),smoothstep(.62,.95,f));
+    gl_FragColor=vec4(cor,min(1.,f*1.5)); }`});
+function labareda(x,y,z,l,a){ const g=new THREE.PlaneGeometry(l,a); g.translate(0,a/2,0); for(let i=0;i<3;i++){ const o=new THREE.Mesh(g,chamaM); o.position.set(x,y,z); o.rotation.y=i*Math.PI/3; S.add(o); } }
 /* tochas */
 const chamas=[], fogoM=new THREE.MeshBasicMaterial({color:0xffa42e}), nucleo=new THREE.MeshBasicMaterial({color:0xffe9a0});
 for(const z of [-9,0,9]) for(const s of [-1,1]){ const x=s*(MEIA+.34); caixa(.08,1.5,.08,viga,x,.45,z); caixa(.17,.12,.17,ferro,x,1.22,z);
-  const f=new THREE.Mesh(new THREE.ConeGeometry(.09,.32,8),fogoM); f.position.set(x,1.43,z); const n=new THREE.Mesh(new THREE.ConeGeometry(.045,.18,8),nucleo); n.position.y=-.03; f.add(n); S.add(f); chamas.push(f); }
+  labareda(x,1.26,z,.28,.55); }
 const luzes=[-1,1].map(s=>{ const l=new THREE.PointLight(0xff8a2a,.8,9,2); l.position.set(s*(MEIA+.2),1.5,0); S.add(l); return l; });
 /* lava no fundo */
-const lava=textura(256,256,3,5,(g,w,h)=>{ g.fillStyle='#b9340a'; g.fillRect(0,0,w,h); for(let i=0;i<90;i++){ g.fillStyle=['#ff8a14','#ffb62e','#6e1604','#2a0a04'][i%4]; g.beginPath(); g.ellipse(Math.random()*w,Math.random()*h,4+Math.random()*18,3+Math.random()*10,Math.random()*3,0,7); g.fill(); } });
 const fimPonte=S.children.length;
-const chao=new THREE.Mesh(new THREE.PlaneGeometry(30,40),new THREE.MeshBasicMaterial({map:lava})); chao.rotation.x=-Math.PI/2; chao.position.y=-9; S.add(chao);
+const chao=new THREE.Mesh(new THREE.PlaneGeometry(30,40),new THREE.ShaderMaterial({uniforms:{t:tempo},
+  vertexShader:'varying vec2 u; void main(){ u=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader:`precision mediump float; uniform float t; varying vec2 u;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p){ float a=0., k=.55; for(int i=0;i<4;i++){ a+=k*n(p); p=p*2.03+7.1; k*=.5; } return a; }
+  void main(){ vec2 p=u*.42; vec2 w=vec2(fb(p+vec2(0.,t*.09)),fb(p+vec2(5.2,-t*.07)));
+    float c=fb(p*1.3+w*2.2+vec2(t*.03,t*.05));
+    float veio=1.-smoothstep(0.,.13,abs(c-.5));            /* rachaduras incandescentes */
+    float poca=smoothstep(.56,.74,c);                      /* lagos de lava aberta */
+    float crosta=fb(p*5.+w)*.5;
+    vec3 cor=mix(vec3(.09,.025,.015),vec3(.26,.06,.02),crosta*2.);
+    cor=mix(cor,vec3(1.,.27,.02),max(veio,poca));
+    cor=mix(cor,vec3(1.,.74,.16),pow(veio,3.)+poca*smoothstep(.62,.86,fb(p*3.-t*.25)));
+    cor+=vec3(1.,.9,.5)*pow(veio,14.)*.5;
+    cor*=.9+.12*sin(t*1.7+w.x*9.);
+    gl_FragColor=vec4(cor,1.); }`})); chao.rotation.x=-Math.PI/2; chao.position.y=-9; S.add(chao);
 /* fogo de partículas: chamas subindo e apagando */
 const brilho=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), d=g.createRadialGradient(32,32,0,32,32,32); d.addColorStop(0,'#fff'); d.addColorStop(.35,'rgba(255,255,255,.7)'); d.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=d; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
 const fogos=[];
@@ -96,11 +127,14 @@ function passaFogos(s){ for(const f of fogos) f.p.forEach(([fase,rx,rz,v,o],i)=>
   f.pos[i*3]=f.x+rx*f.lx*junta+Math.sin(s*3+o)*.08*u; f.pos[i*3+1]=f.y+u*f.alt; f.pos[i*3+2]=f.z+rz*f.lz*junta+Math.cos(s*2.3+o)*.08*u;
   f.cores[i*3]=f.cor.r*k; f.cores[i*3+1]=f.cor.g*k*(1-u*.7); f.cores[i*3+2]=f.cor.b*k*(1-u); }) || 0;
   for(const f of fogos){ f.g.attributes.position.needsUpdate=f.g.attributes.color.needsUpdate=true; } }
+const carvaoM=[0x1c0e08,0x2a1208].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,emissive:0xff4a08,emissiveIntensity:c===0x1c0e08?.12:.9}));
+const pedrinha=new THREE.DodecahedronGeometry(.09,0);
 /* tochas, braseiros nos portões, brasas e labaredas da lava */
-for(const z of [-9,0,9]) for(const s of [-1,1]) fogo(s*(MEIA+.34),1.32,z,26,.07,.07,.6,.24,1.6,0xff9a30);
+for(const z of [-9,0,9]) for(const s of [-1,1]) fogo(s*(MEIA+.34),1.45,z,8,.06,.06,.7,.08,1.1,0xffa030);
 for(const z of [-1,1]) for(const x of [-1,1]){ const bx=x*(MEIA+.55), bz=z*(FIM-.4);
-  caixa(.22,1.9,.22,ferro,bx,-.05,bz); const t=new THREE.Mesh(new THREE.CylinderGeometry(.42,.22,.34,10),ferro); t.position.set(bx,1.05,bz); S.add(t); caixa(.5,.06,.5,new THREE.MeshBasicMaterial({color:0xff5a10}),bx,1.22,bz);
-  fogo(bx,1.25,bz,90,.28,.28,1.5,.55,1.1,0xff8a20); const l=new THREE.PointLight(0xff7a20,1,8,2); l.position.set(bx,1.9,bz); S.add(l); luzes.push(l); }
+  caixa(.22,1.9,.22,ferro,bx,-.05,bz); const t=new THREE.Mesh(new THREE.CylinderGeometry(.42,.22,.34,10),ferro); t.position.set(bx,1.05,bz); S.add(t); for(let i=0;i<16;i++){ const an=i*2.4, d=.085*Math.sqrt(i), o=new THREE.Mesh(pedrinha,carvaoM[i%3?0:1]); o.position.set(bx+Math.cos(an)*d,1.23+(.35-d)*.18,bz+Math.sin(an)*d); o.rotation.set(an,i,0); S.add(o); }
+  const aro=new THREE.Mesh(new THREE.TorusGeometry(.42,.035,8,20),ferro); aro.rotation.x=Math.PI/2; aro.position.set(bx,1.22,bz); S.add(aro); labareda(bx,1.22,bz,.75,1.25); labareda(bx+.1,1.22,bz-.06,.4,.8);
+  fogo(bx,1.5,bz,30,.25,.25,1.7,.12,.8,0xffa030); const l=new THREE.PointLight(0xff7a20,1,8,2); l.position.set(bx,1.9,bz); S.add(l); luzes.push(l); }
 for(const x of [-6,-3.5,0,3.5,6]) for(const z of [-9,-4,1,6,11]) fogo(x+(Math.random()-.5)*2,-9,z+(Math.random()-.5)*2,22,.7,.7,2+Math.random()*2.5,1.4,.35+Math.random()*.2,0xff6a10);
 fogo(0,-8,0,160,8,13,13,.12,.09,0xffb040);
 const brasaLuz=new THREE.PointLight(0xff4a10,1.4,18,2); brasaLuz.position.set(0,-6,0); S.add(brasaLuz);
@@ -110,7 +144,7 @@ for(let z=-FIM+1.5;z<FIM;z+=3) for(const s of [-1,1]){ const o=caixa(Math.hypot(
 const elo=new THREE.TorusGeometry(.13,.035,6,10);
 for(const z of [-1,1]) for(const x of [-1,1]){ const a=V(x*(MEIA+.17),.6,z*6), b=V(x*3,5.2,z*(FIM+1)), n=34;
   for(let i=0;i<=n;i++){ const u=i/n, o=new THREE.Mesh(elo,ferro); o.position.lerpVectors(a,b,u); o.position.y-=Math.sin(u*Math.PI)*.5; o.lookAt(b); o.rotateY(Math.PI/2); if(i%2) o.rotateX(Math.PI/2); S.add(o); } }
-function cenario(s){ passaFogos(s); brasaLuz.intensity=1.3+Math.sin(s*2.3)*.25; lava.offset.y=s*.035; lava.offset.x=Math.sin(s*.4)*.03; chamas.forEach((f,i)=>{ const k=1+Math.sin(s*13+i*2.1)*.14+Math.sin(s*29+i)*.08; f.scale.set(1,k,1); }); luzes.forEach((l,i)=>l.intensity=.75+Math.sin(s*11+i*3)*.15); }
+function cenario(s){ passaFogos(s); brasaLuz.intensity=1.3+Math.sin(s*2.3)*.25; tempo.value=s; chamas.forEach((f,i)=>{ const k=1+Math.sin(s*13+i*2.1)*.14+Math.sin(s*29+i)*.08; f.scale.set(1,k,1); }); luzes.forEach((l,i)=>l.intensity=.75+Math.sin(s*11+i*3)*.15); }
 
 /* ---------- boneco: só pontos e ligações; os músculos puxam para a postura ---------- */
 /* x>0 = lado esquerdo do boneco (ele olha para +z) */
@@ -134,7 +168,7 @@ const pecasPonte=S.children.slice(inicioPonte).filter((o,i)=>i!==fimPonte-inicio
     for(const h of [.45,.85]){ caixa(.1,.1,LADO*2+.4,pau,s*(LADO+.2),h,0); caixa(LADO*2+.4,.1,.1,pau,0,h,s*(LADO+.2)); }
     for(let t=-LADO;t<=LADO+.1;t+=1.3){ caixa(.18,1.15,.18,pau,s*(LADO+.2),.55,t); caixa(.18,1.15,.18,pau,t,.55,s*(LADO+.2)); }
     let i=0; for(const t of [-5,0,5]){ const a=new THREE.Mesh(new THREE.PlaneGeometry(1.2,2.4),panos[(i++)%2]); a.position.set(t,2.4,s*8.47); a.rotation.y=s>0?Math.PI:0; S.add(a); } }
-  for(const x of [-1,1]) for(const z of [-1,1]){ caixa(.12,1.6,.12,viga,x*(LADO+.5),.8,z*(LADO+.5)); fogo(x*(LADO+.5),1.6,z*(LADO+.5),50,.16,.16,.9,.4,1.3,0xff8a20); }
+  for(const x of [-1,1]) for(const z of [-1,1]){ caixa(.12,1.6,.12,viga,x*(LADO+.5),.8,z*(LADO+.5)); labareda(x*(LADO+.5),1.6,z*(LADO+.5),.5,.9); }
   fogo(POCO.x,-7,POCO.z,60,1,1,5,.7,.3,0xff6a10);
 }
 const pecasArena=S.children.slice(inicioArena);
