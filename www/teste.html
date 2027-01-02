@@ -253,14 +253,19 @@ function musculos(b,inp,t){
   b.tonto=(b.tonto||0)-DT; b.levanta=(b.levanta||0)-DT;
   if(b.agarrado||b.tonto>0){ b.cx=meio.x; b.cz=meio.z; b.pe=0; if(b.tonto>0&&b.tonto<=DT) b.levanta=1.8; return; }
   const apoiado=Math.abs(meio.x)<MEIA+.15&&(meio.y>.45||b.levanta>0&&meio.y>-.1);
-  b.pe=b.vida&&b.pernas&&apoiado&&!b.caido?Math.min(1,b.pe+DT*.8):0;
+  b.zonzo=Math.max(0,(b.zonzo||0)-DT*.9);
+  /* tronco muito longe de cima dos pés: perdeu o equilíbrio e vai ao chão */
+  const pes=V().addVectors(P.peE.p,P.peD.p).multiplyScalar(.5), fora=Math.hypot(P.pes.p.x-pes.x,P.pes.p.z-pes.z);
+  if(b.vida&&!b.caido&&apoiado&&b.pe>.6&&!(b.levanta>0)&&(b.ag||0)<.2&&fora>.55){ b.tonto=1.1; b.pe=0; return; }
+  const firme=1-Math.min(.75,b.zonzo);
+  b.pe=b.vida&&b.pernas&&apoiado&&!b.caido?Math.min(firme,b.pe+DT*(b.levanta>0?.45:.8)):0;
   if(!b.vida||b.caido) return;
   const inc=.08*(b.ag||0); b.cx+=(meio.x-Math.sin(b.face)*inc-b.cx)*.08; b.cz+=(meio.z-Math.cos(b.face)*inc-b.cz)*.08;   /* empurrão move o boneco */
   const f=b.pe, anda=Math.hypot(inp.x,inp.z);
   b.cx+=inp.x*1.7*DT*f*(1-.5*(b.ag||0)); b.cz+=inp.z*1.7*DT*f*(1-.5*(b.ag||0)); b.passo=(b.passo||0)+anda*DT*8;
   b.ag=(b.ag||0)+((inp.agacha?1:0)-(b.ag||0))*.07; const ag=b.ag;
   for(const k in POSE){
-    let v=V(...POSE[k]), forca=k==='qd'?.07:k==='pes'?.055:k==='cab'?.04:(k[0]==='o'?.04:.022);
+    let v=V(...POSE[k]), forca=k==='qd'?.05:k==='pes'?.032:k==='cab'?.018:(k[0]==='o'?.024:.017);
     if(k==='maD'||k==='coD'){ if(!b.bracoD) continue; const alvo=b.mao; v=k==='maD'?alvo.clone():V(-.23,1.45,0).lerp(alvo,.5).add(V(-.12,-.12,-.02)); forca=b.estoca?.07:.035; }
     if((k==='maE'||k==='coE')&&!b.bracoE) continue;
     if(k.startsWith('pe')||k.startsWith('jo')){ const fase=b.passo+(k.endsWith('E')?0:Math.PI), amp=Math.min(1,anda); const lev=Math.max(0,Math.cos(fase));
@@ -273,8 +278,8 @@ function musculos(b,inp,t){
     puxa(P.pon,P.maD.p.clone().add(V(dir.x*Math.cos(b.face)+dir.z*Math.sin(b.face),dir.y,-dir.x*Math.sin(b.face)+dir.z*Math.cos(b.face))),b.estoca?.09:.014); }
 }
 function integra(b){
-  for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.985:(b.vida&&!b.caido?.955:.99);
-    const vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort; q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(b.pe>.5&&k!=='pon'?.25:1); q.p.z+=vz; }
+  for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.988:(b.vida&&!b.caido&&b.pe>.5?.968:.992);
+    const vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort; q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(k!=='pon'?1-.7*Math.min(1,b.pe*1.2):1); q.p.z+=vz; }
 }
 function prende(b){
   for(const l of b.L){ if(!l.on) continue; const d=V().subVectors(l.b.p,l.a.p), n=d.length()||1e-4, f=(n-l.d)/n, wa=1/l.a.m, wb=1/l.b.m; l.a.p.addScaledVector(d,f*wa/(wa+wb)); l.b.p.addScaledVector(d,-f*wb/(wa+wb)); }
@@ -291,7 +296,9 @@ const parteDe=(i,j)=>i==='pes'&&j==='cab'?'cabeca':i==='pes'?'tronco':(i[0]==='q
 let aviso='', avisoT=0; const fala=(t,s=1.3)=>{ aviso=t; avisoT=s; };
 function corta(b,i,j){ const l=b.L.find(l=>l.i===i&&l.j===j); if(l&&l.on){ l.on=false; jatos.push({b,i,j,t:5}); sangue(b.P[i].p,30); } }
 function fere(v,i,j,onde,vel){
-  const parte=parteDe(i,j);
+  const parte=parteDe(i,j), de=v===eu?bot:eu, golpe=V().subVectors(de.P.pon.p,de.P.pon.o);
+  if(golpe.lengthSq()>1e-8){ golpe.setLength(Math.min(.085,.012*vel)); for(const [k,f] of [[i,1],[j,1],['pes',.6],['cab',.4]]) v.P[k].o.sub(golpe.clone().multiplyScalar(f)); }
+  v.zonzo=(v.zonzo||0)+(parte==='cabeca'?.8:parte==='tronco'?.5:.3);
   if(v.arm[parte]>0){ v.arm[parte]-=1; som(900,.18,'square',.1); fala(v.arm[parte]?'Armadura!':'Armadura quebrada!',.8); return; }
   const n=vel>6.5?2:1; v.fer[parte]+=n; const quem=v===eu?bot:eu; sangue(onde,8+n*8,V().subVectors(quem.P.pon.p,quem.P.pon.o)); quem.obj.userData.fio.color.lerp(new THREE.Color(0x5a0505),.35*n); som(140,.2,'sawtooth',.15);
   if(parte==='perna'&&v.fer.perna>=2){ corta(v,i,j); v.pernas=0; v.caido=true; fala('Perna arrancada!'); }
@@ -343,7 +350,7 @@ function agarrao(a,v,quer){
   if(!quer||!pode||escapa){
     a.agarra=null; v.agarrado=false; a.espera=.6; a.soltar=true;
     if(pode&&!escapa){ /* joga para onde você está olhando */
-      for(const k in v.P){ if(k==='pon') continue; const q=v.P[k]; q.o.set(q.p.x-sf*11*DT,q.p.y-4.6*DT,q.p.z-cf*11*DT); }
+      for(const k in v.P){ if(k==='pon') continue; const q=v.P[k]; q.o.set(q.p.x-sf*6.5*DT,q.p.y-4*DT,q.p.z-cf*6.5*DT); }
       v.tonto=1.4; som(120,.3,'sawtooth',.12); fala('Arremessou!',1); }
     else { v.tonto=.2; if(escapa) fala('Ele escapou!',1); }
     return; }
