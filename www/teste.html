@@ -314,7 +314,9 @@ function musculos(b,inp,t){
 }
 function integra(b){
   for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.985:(b.vida&&!b.caido?.955:.99);
-    const vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort; q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(b.pe>.5&&k!=='pon'?.25:1); q.p.z+=vz; }
+    let vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort;
+    const v=Math.hypot(vx,vy,vz), mole=!b.vida||b.caido||b.tonto>0;
+    if(v>.075){ vx*=.075/v; vy*=.075/v; vz*=.075/v; } else if(mole&&v<.0012&&q.p.y<q.r+.03){ vx=vy=vz=0; } q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(b.pe>.5&&k!=='pon'?.25:1); q.p.z+=vz; }
 }
 function juntas(b){
   const P=b.P, fr=V().crossVectors(V().subVectors(P.omE.p,P.omD.p),V().subVectors(P.pes.p,P.qd.p)).normalize();
@@ -326,13 +328,13 @@ function juntas(b){
   }
   minimo(P.cab.p,P.qd.p,.66);
 }
-function minimo(a,c,m){ const d=V().subVectors(c,a), n=d.length(); if(n<m&&n>1e-4){ d.multiplyScalar((m-n)/n*.25); a.sub(d); c.add(d); } }
+function minimo(a,c,m){ const d=V().subVectors(c,a), n=d.length(); if(n<m&&n>1e-4){ d.multiplyScalar((m-n)/n*.1); a.sub(d); c.add(d); } }
 function prende(b){
   for(const l of b.L){ if(!l.on) continue; const d=V().subVectors(l.b.p,l.a.p), n=d.length()||1e-4, f=(n-l.d)/n, wa=1/l.a.m, wb=1/l.b.m; l.a.p.addScaledVector(d,f*wa/(wa+wb)); l.b.p.addScaledVector(d,-f*wb/(wa+wb)); }
-  juntas(b);
-  for(const k in b.P){ const q=b.P[k]; if(q.p.y<q.r&&q.o.y>-.3&&solido(q.p.x,q.p.z,.1)){ q.p.y=q.r; q.o.x+=(q.p.x-q.o.x)*.25; q.o.z+=(q.p.z-q.o.z)*.25; }
+  if(b.vida&&!b.caido&&!(b.tonto>0)&&!b.agarrado) juntas(b);
+  for(const k in b.P){ const q=b.P[k]; if(q.p.y<q.r&&q.o.y>-.06&&solido(q.p.x,q.p.z,.1)){ q.p.y=q.r; q.o.y=q.r; q.o.x+=(q.p.x-q.o.x)*.4; q.o.z+=(q.p.z-q.o.z)*.4; }
     const lx=mapa?LADO:8.4, lz=mapa?LADO:FIM+1; q.p.x=clamp(q.p.x,-lx,lx); q.p.z=clamp(q.p.z,-lz,lz); }
-  if(b.borda){ const m=b.P.maE; m.p.copy(b.borda); m.o.copy(b.borda); }
+  if(b.borda){ const m=b.P.maE; m.p.lerp(b.borda,.06); m.o.copy(m.p); }
 }
 /* ponto mais próximo entre dois segmentos */
 function perto(p1,q1,p2,q2){ const d1=V().subVectors(q1,p1), d2=V().subVectors(q2,p2), r=V().subVectors(p1,p2), a=d1.dot(d1), e=d2.dot(d2), f=d2.dot(r), c=d1.dot(r), bb=d1.dot(d2), den=a*e-bb*bb;
@@ -384,7 +386,7 @@ function laminas(a,v){
     if(vel>3.2&&v.imune<=0&&(v.vida||vel>4)){ v.imune=.55; fere(v,i,j,k.y,vel); }
   }
 }
-function afasta(a,b){ for(const i of ['qd','pes','cab','quE','quD']) for(const j of ['qd','pes','cab','quE','quD']){ const d=V().subVectors(b.P[j].p,a.P[i].p), n=d.length(); if(n<.3&&n>1e-4){ d.multiplyScalar((.3-n)/n*.25); a.P[i].p.sub(d); b.P[j].p.add(d); } } }
+function afasta(a,b){ for(const i of ['qd','pes','cab','quE','quD']) for(const j of ['qd','pes','cab','quE','quD']){ const d=V().subVectors(b.P[j].p,a.P[i].p), n=d.length(); if(n<.3&&n>1e-4){ d.multiplyScalar((.3-n)/n*.25); a.P[i].p.sub(d); b.P[j].p.add(d); a.P[i].o.addScaledVector(d,-.9); b.P[j].o.addScaledVector(d,.9); } } }
 
 /* ---------- pendurado na beirada ---------- */
 function beira(b,sobe,quer){
@@ -393,12 +395,13 @@ function beira(b,sobe,quer){
   if(!b.borda){
     if(b.sobe>0) return;
     if(b.humano&&b.vida&&q.y<.7&&q.y>-2.5&&!solido(q.x,q.z,.05)&&!quer&&b.cansa<=0){ fala('Aperte E ou Q para segurar!',.3); }
-    if(quer&&b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.7&&q.y>-2.8&&!solido(q.x,q.z,.05)){ const e=beirada(q); if(Math.hypot(q.x-e.x,q.z-e.z)<1.3){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala('Segurando! Não solte e aperte W para subir',2); } }
+    if(quer&&b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.7&&!solido(q.x,q.z,.05)){ const o=b.P.omE.p, e=beirada(o); if(o.distanceTo(e)<.85){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala('Segurando! Não solte e aperte W para subir',2); } }
     return; }
   b.preso+=DT;
+  for(const k in b.P){ if(k!=='pon') b.P[k].o.lerp(b.P[k].p,.04); }
   /* o corpo escorrega para o lado do vazio e fica balançando */
   { const vao=mapa?V(POCO.x-b.borda.x,0,POCO.z-b.borda.z).normalize():V(Math.sign(b.borda.x),0,0);
-    for(const [n,y,f] of [['pes',-.5,.05],['qd',-1,.03]]) puxa(b.P[n],b.borda.clone().addScaledVector(vao,.3).setY(y),f); }
+    for(const [n,y,f] of [['pes',-.5,.025],['qd',-1,.015]]) puxa(b.P[n],b.borda.clone().addScaledVector(vao,.3).setY(y),f); }
   const solta=()=>{ b.borda=null; b.cansa=quer?2:.15; };
   if(!b.vida||b.caido||!b.bracoE||b.preso>6||!quer) return solta();
   if(sobe&&b.preso>.7){ const dentro=V(b.borda.x,0,b.borda.z), fora=mapa?V(b.borda.x-POCO.x,0,b.borda.z-POCO.z).normalize():V(-Math.sign(b.borda.x),0,0); dentro.addScaledVector(fora,.65); solta(); b.sobe=.9; b.cx=dentro.x; b.cz=dentro.z; }
