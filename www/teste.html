@@ -95,7 +95,9 @@ function labareda(x,y,z,l,a){ const g=new THREE.PlaneGeometry(l,a); g.translate(
 /* tochas */
 const chamas=[], fogoM=new THREE.MeshBasicMaterial({color:0xffa42e}), nucleo=new THREE.MeshBasicMaterial({color:0xffe9a0});
 for(const z of [-9,0,9]) for(const s of [-1,1]){ const x=s*(MEIA+.34); caixa(.08,1.5,.08,viga,x,.45,z); caixa(.17,.12,.17,ferro,x,1.22,z);
-  labareda(x,1.26,z,.28,.55); }
+  labareda(x,1.26,z,.45,.85); }
+/* fogo em cima de todas as outras estacas da ponte */
+for(let z=-FIM;z<=FIM;z+=3) if(Math.abs(z)!==9&&z!==0) for(const s of [-1,1]) labareda(s*(MEIA+.17),.62,z,.34,.62);
 const luzes=[-1,1].map(s=>{ const l=new THREE.PointLight(0xff8a2a,.8,9,2); l.position.set(s*(MEIA+.2),1.5,0); S.add(l); return l; });
 /* lava no fundo */
 const fimPonte=S.children.length;
@@ -168,6 +170,7 @@ const pecasPonte=S.children.slice(inicioPonte).filter((o,i)=>i!==fimPonte-inicio
     for(const h of [.45,.85]){ caixa(.1,.1,LADO*2+.4,pau,s*(LADO+.2),h,0); caixa(LADO*2+.4,.1,.1,pau,0,h,s*(LADO+.2)); }
     for(let t=-LADO;t<=LADO+.1;t+=1.3){ caixa(.18,1.15,.18,pau,s*(LADO+.2),.55,t); caixa(.18,1.15,.18,pau,t,.55,s*(LADO+.2)); }
     let i=0; for(const t of [-5,0,5]){ const a=new THREE.Mesh(new THREE.PlaneGeometry(1.2,2.4),panos[(i++)%2]); a.position.set(t,2.4,s*8.47); a.rotation.y=s>0?Math.PI:0; S.add(a); } }
+  for(const s of [-1,1]) for(let t=-LADO;t<=LADO+.1;t+=2.6){ labareda(s*(LADO+.2),1.12,t,.34,.6); labareda(t,1.12,s*(LADO+.2),.34,.6); }
   for(const x of [-1,1]) for(const z of [-1,1]){ caixa(.12,1.6,.12,viga,x*(LADO+.5),.8,z*(LADO+.5)); labareda(x*(LADO+.5),1.6,z*(LADO+.5),.5,.9); }
   fogo(POCO.x,-7,POCO.z,60,1,1,5,.7,.3,0xff6a10);
 }
@@ -505,7 +508,8 @@ function toque(el,ini,mov,fim){ let id=null,x=0,y=0; el.addEventListener('pointe
 toque(tela,e=>{},(dx,dy,e)=>{ if(e.pointerType!=='mouse') gira(dx*1.6,dy*1.6); },()=>{});
 toque($('pg'),()=>botaoAg=true,()=>{},()=>botaoAg=false);
 toque($('es'),()=>botaoE=true,()=>{},()=>botaoE=false);
-toque($('ag'),()=>botao=true,()=>{},()=>botao=false);
+toque($('ag'),()=>poeAgachado(!botao),()=>{},()=>{});
+function poeAgachado(v){ botao=v; $('ag').textContent=v?'LEVANTAR':'AGACHAR'; $('ag').style.background=v?'#b3842a':''; }
 toque($('r'),()=>maoH.on=true,(dx,dy)=>move(dx*1.4,dy*1.4),()=>maoH.on=false);
 /* alavanca: nasce onde o dedão encostar no lado esquerdo e a bolinha acompanha */
 const alavanca=$('joy'), bola=alavanca.firstElementChild; let jx=0, jy=0;
@@ -517,7 +521,7 @@ toque($('zona'),e=>{ jx=e.clientX; jy=e.clientY; poeJoy(); alavanca.classList.ad
 
 /* ---------- partida ---------- */
 let abertura=0, eu,bot,t=0,ia={t:0,fase:0};
-function comeca(){ yaw=0; pitch=0; if(eu){ eu.tiraMalhas(); bot.tiraMalhas(); } manchas.splice(0).forEach(m=>S.remove(m)); gotas.splice(0).forEach(g=>S.remove(g.m)); jatos.length=0; const x=mapa?-.6:0; eu=Boneco(x,2.2,Math.PI,0x6b1a22,true); bot=Boneco(x,-2.2,0,0x22365c,false); abertura=1.5; aviso=''; avisoT=0; ia={t:0,fase:0}; }
+function comeca(){ botao=false; $('ag').textContent='AGACHAR'; $('ag').style.background=''; yaw=0; pitch=0; if(eu){ eu.tiraMalhas(); bot.tiraMalhas(); } manchas.splice(0).forEach(m=>S.remove(m)); gotas.splice(0).forEach(g=>S.remove(g.m)); jatos.length=0; const x=mapa?-.6:0; eu=Boneco(x,2.2,Math.PI,0x6b1a22,true); bot=Boneco(x,-2.2,0,0x22365c,false); abertura=1.5; aviso=''; avisoT=0; ia={t:0,fase:0}; }
 function outroMapa(){ trocaMapa(1-mapa); $('mp').textContent=mapa?'Mapa: Ponte':'Mapa: Arena'; comeca(); }
 $('mp').addEventListener('click',e=>{ outroMapa(); e.target.blur(); }); addEventListener('keydown',e=>{ if(e.code==='KeyM'&&!e.repeat) outroMapa(); });
 $('re').addEventListener('click',comeca);
