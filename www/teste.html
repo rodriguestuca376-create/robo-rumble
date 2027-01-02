@@ -332,6 +332,8 @@ function minimo(a,c,m){ const d=V().subVectors(c,a), n=d.length(); if(n<m&&n>1e-
 function prende(b){
   for(const l of b.L){ if(!l.on) continue; const d=V().subVectors(l.b.p,l.a.p), n=d.length()||1e-4, f=(n-l.d)/n, wa=1/l.a.m, wb=1/l.b.m; l.a.p.addScaledVector(d,f*wa/(wa+wb)); l.b.p.addScaledVector(d,-f*wb/(wa+wb)); }
   if(b.vida&&!b.caido&&!(b.tonto>0)&&!b.agarrado) juntas(b);
+  /* de pé, nada fica enterrado: o que passou do chão volta aos poucos */
+  if(!b.borda&&!(b.sobe>0)&&b.P.qd.p.y>.4) for(const k in b.P){ const q=b.P[k]; if(k!=='pon'&&q.p.y<q.r-.01&&q.p.y>-1.2&&solido(q.p.x,q.p.z,.1)){ q.p.y+=Math.min(.012,q.r-q.p.y); q.o.y=q.p.y; } }
   for(const k in b.P){ const q=b.P[k]; if(q.p.y<q.r&&q.o.y>-.06&&solido(q.p.x,q.p.z,.1)){ q.p.y=q.r; q.o.y=q.r; q.o.x+=(q.p.x-q.o.x)*.4; q.o.z+=(q.p.z-q.o.z)*.4; }
     const lx=mapa?LADO:8.4, lz=mapa?LADO:FIM+1; q.p.x=clamp(q.p.x,-lx,lx); q.p.z=clamp(q.p.z,-lz,lz); }
   if(b.borda){ const m=b.P.maE; m.p.lerp(b.borda,.06); m.o.copy(m.p); }
