@@ -7,13 +7,13 @@ canvas{display:block}
 #msg{position:fixed;left:0;right:0;top:16%;text-align:center;font:bold 34px Georgia;text-shadow:0 3px 8px #000;pointer-events:none}
 #info{position:fixed;left:10px;top:8px;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none;line-height:1.5}
 .b{position:fixed;width:74px;height:74px;border-radius:50%;background:#2419;border:2px solid #d8b15a;display:none;align-items:center;justify-content:center;font-weight:bold}
-#r{right:18px;bottom:22px}#es{right:18px;bottom:108px;font-size:11px}#ag{right:108px;bottom:22px;font-size:11px}#joy{left:24px;bottom:24px;width:120px;height:120px}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
+#r{right:18px;bottom:22px}#es{right:18px;bottom:108px;font-size:11px}#pg{right:108px;bottom:108px;font-size:11px}#ag{right:108px;bottom:22px;font-size:11px}#joy{left:24px;bottom:24px;width:120px;height:120px}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
 #trava{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0008;z-index:5;cursor:pointer;text-align:center}
 #trava b{display:block;font:bold 30px Georgia;color:#e8c36a;text-shadow:0 3px 8px #000}#trava span{font-size:14px}
 </style></head><body>
 <div id="trava"><div><b>CLIQUE PARA JOGAR</b><span>o mouse fica preso na tela · Esc solta</span></div></div>
-<div id="msg"></div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar<br>Corte rápido com a ponta da lâmina machuca mais</div>
-<div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="re">Recomeçar</div>
+<div id="msg"></div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar · segure E: agarrar, solte: arremessar<br>Corte rápido com a ponta da lâmina machuca mais</div>
+<div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="pg">AGARRAR</div><div class="b" id="re">Recomeçar</div>
 <script src="three.min.js"></script>
 <script src="modelos/pers2.js"></script>
 <script src="modelos/pers4.js"></script>
@@ -250,7 +250,9 @@ function musculos(b,inp,t){
   const P=b.P;
   /* o corpo vai para onde os pés conseguem apoiar */
   const meio=V().addVectors(P.qd.p,P.pes.p).multiplyScalar(.5);
-  const apoiado=Math.abs(meio.x)<MEIA+.15&&meio.y>.45;
+  b.tonto=(b.tonto||0)-DT; b.levanta=(b.levanta||0)-DT;
+  if(b.agarrado||b.tonto>0){ b.cx=meio.x; b.cz=meio.z; b.pe=0; if(b.tonto>0&&b.tonto<=DT) b.levanta=1.8; return; }
+  const apoiado=Math.abs(meio.x)<MEIA+.15&&(meio.y>.45||b.levanta>0&&meio.y>-.1);
   b.pe=b.vida&&b.pernas&&apoiado&&!b.caido?Math.min(1,b.pe+DT*.8):0;
   if(!b.vida||b.caido) return;
   const inc=.08*(b.ag||0); b.cx+=(meio.x-Math.sin(b.face)*inc-b.cx)*.08; b.cz+=(meio.z-Math.cos(b.face)*inc-b.cz)*.08;   /* empurrão move o boneco */
@@ -329,8 +331,29 @@ function laminas(a,v){
 }
 function afasta(a,b){ for(const i of ['qd','pes','cab','quE','quD']) for(const j of ['qd','pes','cab','quE','quD']){ const d=V().subVectors(b.P[j].p,a.P[i].p), n=d.length(); if(n<.3&&n>1e-4){ d.multiplyScalar((.3-n)/n*.25); a.P[i].p.sub(d); b.P[j].p.add(d); } } }
 
+/* ---------- agarrar e arremessar ---------- */
+function agarrao(a,v,quer){
+  a.espera=(a.espera||0)-DT;
+  if(!quer) a.soltar=false;
+  const pode=a.vida&&!a.caido&&a.bracoE;
+  if(!a.agarra){
+    if(quer&&pode&&!a.soltar&&a.espera<=0&&a.P.pes.p.distanceTo(v.P.pes.p)<1.35){ a.agarra=v; v.agarrado=true; a.tempo=0; som(200,.12,'triangle',.12); fala('Agarrou! Solte para arremessar',1.4); }
+    return; }
+  a.tempo+=DT; const sf=Math.sin(a.face), cf=Math.cos(a.face), escapa=v.vida&&a.tempo>3.5;
+  if(!quer||!pode||escapa){
+    a.agarra=null; v.agarrado=false; a.espera=.6; a.soltar=true;
+    if(pode&&!escapa){ /* joga para onde você está olhando */
+      for(const k in v.P){ if(k==='pon') continue; const q=v.P[k]; q.o.set(q.p.x-sf*11*DT,q.p.y-4.6*DT,q.p.z-cf*11*DT); }
+      v.tonto=1.4; som(120,.3,'sawtooth',.12); fala('Arremessou!',1); }
+    else { v.tonto=.2; if(escapa) fala('Ele escapou!',1); }
+    return; }
+  /* levanta o inimigo na frente do corpo */
+  const alvo=V(a.cx+sf*.8,1.55-(a.ag||0)*.4,a.cz+cf*.8);
+  for(const [k,alt,f] of [['pes',0,.14],['qd',-.52,.025]]){ const q=v.P[k], d=V(alvo.x,alvo.y+alt,alvo.z).sub(q.p).multiplyScalar(f); q.p.add(d); q.o.addScaledVector(d,.85); }
+  puxa(a.P.maE,v.P.pes.p.clone().add(V(-sf*.16,-.02,-cf*.16)),.3);
+}
 /* ---------- controles ---------- */
-let botaoDir=false, botaoE=false, botao=false, yaw=0, pitch=0; const gira=(dx,dy)=>{ yaw-=dx*.0032; pitch=clamp(pitch+dy*.003,-.35,.8); }; const teclas=new Set(), maoH={x:0,y:0,on:false}, joy={x:0,z:0};
+let botaoAg=false, botaoDir=false, botaoE=false, botao=false, yaw=0, pitch=0; const gira=(dx,dy)=>{ yaw-=dx*.0032; pitch=clamp(pitch+dy*.003,-.35,.8); }; const teclas=new Set(), maoH={x:0,y:0,on:false}, joy={x:0,z:0};
 addEventListener('keydown',e=>{ if(e.ctrlKey) e.preventDefault(); teclas.add(e.code); }); addEventListener('blur',()=>teclas.clear()); addEventListener('beforeunload',e=>{ if(teclas.has('ControlLeft')||teclas.has('ControlRight')){ e.preventDefault(); e.returnValue=''; } }); addEventListener('keyup',e=>teclas.delete(e.code)); addEventListener('contextmenu',e=>e.preventDefault());
 const move=(dx,dy)=>{ maoH.x=clamp(maoH.x+dx/170,-1,1); maoH.y=clamp(maoH.y-dy/170,-1,1); };
 const tela=R.domElement;
@@ -349,9 +372,10 @@ if(!dedo) solto(true);
 tela.addEventListener('mousedown',e=>{ if(e.button===2) botaoDir=true; if(e.button===0||e.button===2){ if(e.button===0) maoH.on=true; if(!document.pointerLockElement) travar(); } });
 addEventListener('mouseup',e=>{ if(e.button===2) botaoDir=false; else maoH.on=false; }); addEventListener('mousemove',e=>{ const dx=clamp(e.movementX||0,-150,150), dy=clamp(e.movementY||0,-150,150); if(maoH.on) move(dx,dy); else gira(dx,dy); });
 const $=id=>document.getElementById(id);
-if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display=$('es').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
+if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display=$('es').style.display=$('pg').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
 function toque(el,ini,mov,fim){ let id=null,x=0,y=0; el.addEventListener('pointerdown',e=>{ id=e.pointerId; x=e.clientX; y=e.clientY; el.setPointerCapture(id); ini(e); }); el.addEventListener('pointermove',e=>{ if(e.pointerId===id){ mov(e.clientX-x,e.clientY-y,e); x=e.clientX; y=e.clientY; } }); const f=e=>{ if(e.pointerId===id){ id=null; fim(); } }; el.addEventListener('pointerup',f); el.addEventListener('pointercancel',f); }
 toque(tela,e=>{},(dx,dy,e)=>{ if(e.pointerType!=='mouse') gira(dx*1.6,dy*1.6); },()=>{});
+toque($('pg'),()=>botaoAg=true,()=>{},()=>botaoAg=false);
 toque($('es'),()=>botaoE=true,()=>{},()=>botaoE=false);
 toque($('ag'),()=>botao=true,()=>{},()=>botao=false);
 toque($('r'),()=>maoH.on=true,(dx,dy)=>move(dx*1.4,dy*1.4),()=>maoH.on=false);
@@ -387,8 +411,9 @@ function passo(){
   for(const [a,alvo,vel] of [[eu,yaw+Math.PI,.09],[bot,Math.atan2(eu.cx-bot.cx,eu.cz-bot.cz),.05]]) a.face+=Math.atan2(Math.sin(alvo-a.face),Math.cos(alvo-a.face))*(a.vida&&!a.caido?vel:0);
   for(const [b,inp] of [[eu,meu],[bot,dele]]){ integra(b); musculos(b,inp,t); b.imune-=DT; }
   for(let i=0;i<8;i++){ prende(eu); prende(bot); }
-  laminas(eu,bot); laminas(bot,eu); afasta(eu,bot);
-  for(const b of [eu,bot]){ if(b.vida&&b.P.qd.p.y<-2){ b.vida=0; fala('Caiu da ponte!'); } }
+  agarrao(eu,bot,!!(k('KeyE')||k('KeyF')||botaoAg));
+  laminas(eu,bot); if(!bot.agarrado&&!(bot.tonto>0)) laminas(bot,eu); if(!eu.agarra) afasta(eu,bot);
+  for(const b of [eu,bot]){ if(b.vida&&b.P.qd.p.y<-2){ b.vida=0; fala('Caiu na lava!'); som(90,.6,'sawtooth',.2); } }
 }
 function desenha(){
   for(const b of [eu,bot]){ const P=b.P;
