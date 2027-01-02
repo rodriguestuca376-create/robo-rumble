@@ -214,15 +214,34 @@ function Boneco(x,z,face,cor,humano){
   if(humano){ peca(new THREE.BoxGeometry(.012,LAM*.7,.017),M(0x9aa1ad,.8,.35),.07+LAM*.36); peca(new THREE.BoxGeometry(.26,.035,.045),ouro,.065); for(const x of [-.135,.135]) peca(new THREE.SphereGeometry(.028,8,6),ouro,.065,x); peca(new THREE.SphereGeometry(.038,10,8),ouro,-.17); }
   else { peca(new THREE.CylinderGeometry(.06,.06,.018,16),ouro,.062); peca(new THREE.CylinderGeometry(.026,.026,.03,10),ferro,-.16); }
   peca(new THREE.CylinderGeometry(.022,.022,.21,8),couro,-.045); for(let y=-.13;y<.05;y+=.04) peca(new THREE.TorusGeometry(.023,.005,5,10),M(humano?0x571018:0x15151c),y).rotation.x=Math.PI/2;
-  S.add(e); b.obj=e;
+  e.userData.fio=fio; S.add(e); b.obj=e;
   b.tiraMalhas=()=>{ Object.values(b.roupa.pecas).forEach(p=>{ S.remove(p.m,p.carne,p.toco); p.m.geometry.dispose(); }); S.remove(e,b.roupa.sk); if(b.roupa.capa) S.remove(b.roupa.capa); b.roupa.sk.material.dispose(); b.roupa.sk.geometry.dispose(); };
   return b;
 }
 /* ---------- sangue ---------- */
-const gotas=[], manchas=[], gg=new THREE.SphereGeometry(.028,5,4), gm=new THREE.MeshBasicMaterial({color:0x8a0505}), mg=new THREE.CircleGeometry(.09,8);
-function sangue(p,n){ for(let i=0;i<n;i++){ const m=new THREE.Mesh(gg,gm); m.position.copy(p); S.add(m); gotas.push({m,v:V((Math.random()-.5)*2.4,Math.random()*2.2,(Math.random()-.5)*2.4)}); } }
-function passaGotas(dt){ for(let i=gotas.length-1;i>=0;i--){ const g=gotas[i]; g.v.y-=9*dt; g.m.position.addScaledVector(g.v,dt); const y=g.m.position.y, naPonte=Math.abs(g.m.position.x)<MEIA;
-  if((y<.012&&naPonte)||y<-8){ if(naPonte&&y>-1){ const m=new THREE.Mesh(mg,gm); m.rotation.x=-Math.PI/2; m.position.set(g.m.position.x,.008+Math.random()*.004,g.m.position.z); S.add(m); manchas.push(m); if(manchas.length>60) S.remove(manchas.shift()); } S.remove(g.m); gotas.splice(i,1); } } }
+const gotas=[], manchas=[], jatos=[], gg=new THREE.SphereGeometry(.018,6,5), gm=new THREE.MeshStandardMaterial({color:0x6e0202,roughness:.25,emissive:0x1c0000}), mg=new THREE.PlaneGeometry(1,1);
+/* três formatos de respingo: mancha torta com pingos em volta */
+const respingos=[0,1,2].map(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'), bola=(x,y,r)=>{ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); };
+  g.fillStyle='#4f0202'; for(let i=0;i<14;i++) bola(64+(Math.random()-.5)*34,64+(Math.random()-.5)*34,9+Math.random()*13);
+  for(let i=0;i<26;i++){ const an=Math.random()*7, d=30+Math.random()*30; bola(64+Math.cos(an)*d,64+Math.sin(an)*d,1+Math.random()*4); }
+  g.fillStyle='rgba(20,0,0,.45)'; for(let i=0;i<6;i++) bola(64+(Math.random()-.5)*28,64+(Math.random()-.5)*28,5+Math.random()*9);
+  return new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,roughness:.18,metalness:.1,polygonOffset:true,polygonOffsetFactor:-2}); });
+function mancha(x,z,tam){ const m=new THREE.Mesh(mg,respingos[Math.random()*3|0]); m.rotation.set(-Math.PI/2,0,Math.random()*7); m.position.set(x,.006+Math.random()*.005,z); m.scale.set(tam,tam,1); m.receiveShadow=true; S.add(m); manchas.push(m); if(manchas.length>140) S.remove(manchas.shift()); return m; }
+function gota(p,vx,vy,vz){ if(gotas.length>420) return; const m=new THREE.Mesh(gg,gm); m.position.copy(p); m.userData.t=.5+Math.random()*1.1; S.add(m); gotas.push({m,v:V(vx,vy,vz)}); }
+/* n gotas; dir = para onde o golpe ia */
+function sangue(p,n,dir){ const d=dir?dir.clone().normalize().multiplyScalar(1.8):V(), r=()=>(Math.random()-.5)*2.2; for(let i=0;i<n*2;i++){ const k=.3+Math.random(); gota(p,d.x*k+r(),d.y*k+Math.random()*2,d.z*k+r()); } }
+function passaGotas(dt){
+  /* jorro do corte, em pulsos que vão enfraquecendo */
+  for(let i=jatos.length-1;i>=0;i--){ const j=jatos[i]; j.t-=dt; if(j.t<=0){ jatos.splice(i,1); continue; }
+    const pulso=Math.max(0,Math.sin(j.t*9)), forca=j.t/5; if(Math.random()<pulso*.9){ const a=j.b.P[j.i].p, d=V().subVectors(j.b.P[j.j].p,a).normalize().multiplyScalar(.8+2.4*forca*pulso); gota(a,d.x+(Math.random()-.5)*.5,d.y+.6*forca+Math.random()*.4,d.z+(Math.random()-.5)*.5); } }
+  /* poça que cresce embaixo de quem caiu */
+  for(const b of [eu,bot]){ if(b.vida&&!b.caido) continue; const q=b.P.pes.p; if(q.y>.5||Math.abs(q.x)>MEIA-.2) continue;
+    if(!b.poca&&b.fer.cabeca+b.fer.tronco+b.fer.perna+b.fer.braco>0){ b.poca=mancha(q.x,q.z,.15); b.poca.position.y=.012; }
+    if(b.poca&&b.poca.scale.x<2.8){ const t=b.poca.scale.x+dt*.22*(3-b.poca.scale.x); b.poca.scale.set(t,t,1); } }
+  for(let i=gotas.length-1;i>=0;i--){ const g=gotas[i]; g.v.y-=9*dt; g.m.position.addScaledVector(g.v,dt);
+    const vel=g.v.length()||1e-4; g.m.quaternion.setFromUnitVectors(V(0,1,0),g.v.clone().divideScalar(vel)); g.m.scale.set(g.m.userData.t,g.m.userData.t*(1+vel*.6),g.m.userData.t);
+    const y=g.m.position.y, naPonte=Math.abs(g.m.position.x)<MEIA;
+    if((y<.012&&naPonte)||y<-8){ if(naPonte&&y>-1&&Math.random()<.55) mancha(g.m.position.x,g.m.position.z,.15+Math.random()*.34); S.remove(g.m); gotas.splice(i,1); } } }
 let audio=null; function som(f,d,tipo='square',v=.08){ try{ audio=audio||new AudioContext(); const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime; o.type=tipo; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*.4,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d); }catch(e){} }
 
 /* ---------- física ---------- */
@@ -268,11 +287,11 @@ const empurra=(q,v)=>q.p.add(v);
 const PARTE={cab:'cabeca',pes:'tronco',omE:'braco',omD:'braco',coE:'braco',coD:'braco',quE:'perna',quD:'perna',joE:'perna',joD:'perna'};
 const parteDe=(i,j)=>i==='pes'&&j==='cab'?'cabeca':i==='pes'?'tronco':(i[0]==='q'||i[0]==='j')?'perna':'braco';
 let aviso='', avisoT=0; const fala=(t,s=1.3)=>{ aviso=t; avisoT=s; };
-function corta(b,i,j){ const l=b.L.find(l=>l.i===i&&l.j===j); if(l) l.on=false; }
+function corta(b,i,j){ const l=b.L.find(l=>l.i===i&&l.j===j); if(l&&l.on){ l.on=false; jatos.push({b,i,j,t:5}); sangue(b.P[i].p,30); } }
 function fere(v,i,j,onde,vel){
   const parte=parteDe(i,j);
   if(v.arm[parte]>0){ v.arm[parte]-=1; som(900,.18,'square',.1); fala(v.arm[parte]?'Armadura!':'Armadura quebrada!',.8); return; }
-  const n=vel>6.5?2:1; v.fer[parte]+=n; sangue(onde,6+n*5); som(140,.2,'sawtooth',.15);
+  const n=vel>6.5?2:1; v.fer[parte]+=n; const quem=v===eu?bot:eu; sangue(onde,8+n*8,V().subVectors(quem.P.pon.p,quem.P.pon.o)); quem.obj.userData.fio.color.lerp(new THREE.Color(0x5a0505),.35*n); som(140,.2,'sawtooth',.15);
   if(parte==='perna'&&v.fer.perna>=2){ corta(v,i,j); v.pernas=0; v.caido=true; fala('Perna arrancada!'); }
   if(parte==='braco'&&v.fer.braco>=2){ const d=i.endsWith('D'); corta(v,i,j); if(d){ v.bracoD=0; } else v.bracoE=0; v.fer.braco=0; fala('Braço cortado!'); }
   if(parte==='tronco'&&v.fer.tronco>=2){ v.vida=0; fala('Golpe no coração!'); }
@@ -341,7 +360,7 @@ toque($('joy'),vaiJoy,(a,b,e)=>vaiJoy(e),()=>joy.x=joy.z=0);
 
 /* ---------- partida ---------- */
 let eu,bot,t=0,ia={t:0,fase:0};
-function comeca(){ yaw=0; pitch=0; if(eu){ eu.tiraMalhas(); bot.tiraMalhas(); } manchas.splice(0).forEach(m=>S.remove(m)); eu=Boneco(0,2.2,Math.PI,0x6b1a22,true); bot=Boneco(0,-2.2,0,0x22365c,false); fala('LUTE!'); }
+function comeca(){ yaw=0; pitch=0; if(eu){ eu.tiraMalhas(); bot.tiraMalhas(); } manchas.splice(0).forEach(m=>S.remove(m)); gotas.splice(0).forEach(g=>S.remove(g.m)); jatos.length=0; eu=Boneco(0,2.2,Math.PI,0x6b1a22,true); bot=Boneco(0,-2.2,0,0x22365c,false); fala('LUTE!'); }
 $('re').addEventListener('click',comeca);
 function comandoBot(dt){
   const dx=eu.cx-bot.cx, dz=eu.cz-bot.cz, d=Math.hypot(dx,dz)||1; ia.t+=dt;
