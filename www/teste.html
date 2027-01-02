@@ -7,7 +7,10 @@ canvas{display:block}
 #msg{position:fixed;left:0;right:0;top:16%;text-align:center;font:bold 34px Georgia;text-shadow:0 3px 8px #000;pointer-events:none}
 #info{position:fixed;left:10px;top:8px;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none;line-height:1.5}
 .b{position:fixed;width:74px;height:74px;border-radius:50%;background:#2419;border:2px solid #d8b15a;display:none;align-items:center;justify-content:center;font-weight:bold}
-#r{right:18px;bottom:22px}#es{right:18px;bottom:108px;font-size:11px}#pg{right:108px;bottom:108px;font-size:11px}#ag{right:108px;bottom:22px;font-size:11px}#joy{left:24px;bottom:24px;width:120px;height:120px}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
+#r{right:18px;bottom:22px}#es{right:18px;bottom:108px;font-size:11px}#pg{right:108px;bottom:108px;font-size:11px}#ag{right:108px;bottom:22px;font-size:11px}#zona{position:fixed;left:0;bottom:0;width:42%;height:72%;display:none;touch-action:none}
+#joy{position:fixed;left:28px;bottom:28px;width:140px;height:140px;border-radius:50%;display:none;pointer-events:none;border:2px solid #d8b15a99;background:radial-gradient(#0003,#2418);opacity:.75}#joy.on{opacity:1}
+#joy i{position:absolute;left:39px;top:39px;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffe9a0,#b3842a 70%,#5e3f10);box-shadow:0 4px 10px #000a}
+#joy span{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font:bold 12px Georgia;text-shadow:0 1px 3px #000}#re{right:18px;top:12px;display:flex;width:auto;height:auto;border-radius:8px;padding:8px 12px;cursor:pointer}
 #trava{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0008;z-index:5;cursor:pointer;text-align:center}
 #trava b{display:block;font:bold 30px Georgia;color:#e8c36a;text-shadow:0 3px 8px #000}#trava span{font-size:14px}
 #abre{position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:4}
@@ -25,7 +28,7 @@ canvas{display:block}
 <rect x="94" y="153" width="12" height="36" rx="3" fill="#4a1c12" stroke="#1d0a05"/><path d="M94 158l12 6M94 166l12 6M94 174l12 6M94 182l12 6" stroke="#c8952f" stroke-width="1.8"/>
 <circle cx="100" cy="197" r="10" fill="url(#our)" stroke="#3a2606" stroke-width="1.5"/><circle cx="100" cy="197" r="4" fill="#a3121c"/></g>
 <circle id="brilho" cx="100" cy="72" r="26" fill="url(#faisca)"/></svg><b>Lute!</b></div><div class="b" id="mp">Mapa: Arena</div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar · segure E ou Q: agarrar o inimigo ou a beirada · M: trocar de mapa<br>Corte rápido com a ponta da lâmina machuca mais</div>
-<div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="pg">AGARRAR</div><div class="b" id="re">Recomeçar</div>
+<div id="zona"></div><div id="joy"><i></i><span>ANDAR</span></div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="pg">AGARRAR</div><div class="b" id="re">Recomeçar</div>
 <script src="three.min.js"></script>
 <script src="modelos/pers2.js"></script>
 <script src="modelos/pers4.js"></script>
@@ -396,8 +399,8 @@ function beira(b,sobe,quer){
   const q=b.P.pes.p;
   if(!b.borda){
     if(b.sobe>0) return;
-    if(b.humano&&b.vida&&q.y<.7&&q.y>-2.5&&!solido(q.x,q.z,.05)&&!quer&&b.cansa<=0){ fala('Aperte E ou Q para segurar!',.3); }
-    if(quer&&b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.7&&!solido(q.x,q.z,.05)){ const o=b.P.omE.p, e=beirada(o); if(o.distanceTo(e)<.85){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala('Segurando! Não solte e aperte W para subir',2); } }
+    if(b.humano&&b.vida&&q.y<.7&&q.y>-2.5&&!solido(q.x,q.z,.05)&&!quer&&b.cansa<=0){ fala(dedo?'Segure AGARRAR!':'Aperte E ou Q para segurar!',.3); }
+    if(quer&&b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.7&&!solido(q.x,q.z,.05)){ const o=b.P.omE.p, e=beirada(o); if(o.distanceTo(e)<.85){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala(dedo?'Segurando! Empurre a alavanca para cima':'Segurando! Não solte e aperte W para subir',2); } }
     return; }
   b.preso+=DT;
   for(const k in b.P){ if(k!=='pon') b.P[k].o.lerp(b.P[k].p,.04); }
@@ -443,7 +446,7 @@ let botaoAg=false, botaoDir=false, botaoE=false, botao=false, yaw=0, pitch=0; co
 addEventListener('keydown',e=>{ if(e.ctrlKey) e.preventDefault(); teclas.add(e.code); }); addEventListener('blur',()=>teclas.clear()); addEventListener('beforeunload',e=>{ if(teclas.has('ControlLeft')||teclas.has('ControlRight')){ e.preventDefault(); e.returnValue=''; } }); addEventListener('keyup',e=>teclas.delete(e.code)); addEventListener('contextmenu',e=>e.preventDefault());
 const move=(dx,dy)=>{ maoH.x=clamp(maoH.x+dx/170,-1,1); maoH.y=clamp(maoH.y-dy/170,-1,1); };
 const tela=R.domElement;
-const dedo=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches, trava=document.getElementById('trava'); let pausado=false, jaTravou=false;
+let dedo=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches, trava=document.getElementById('trava'); let pausado=false, jaTravou=false;
 const solto=v=>{ pausado=v; trava.style.display=v?'flex':'none'; if(v){ teclas.clear(); maoH.on=false; botaoDir=false; } };
 /* se o navegador não deixar prender o mouse (prévia, moldura), joga solto mesmo */
 const semTrava=()=>{ if(jaTravou) return; solto(false); fala('O navegador não deixou prender o mouse: abra o link no Chrome',5); };
@@ -455,19 +458,28 @@ trava.addEventListener('click',prendeMouse);
 document.addEventListener('pointerlockchange',()=>{ if(document.pointerLockElement===tela){ jaTravou=true; solto(false); } else if(jaTravou) solto(true); });
 document.addEventListener('pointerlockerror',semTrava);
 if(!dedo) solto(true);
-tela.addEventListener('mousedown',e=>{ if(e.button===2) botaoDir=true; if(e.button===0||e.button===2){ if(e.button===0) maoH.on=true; if(!document.pointerLockElement) travar(); } });
+tela.addEventListener('mousedown',e=>{ if(dedo) return; if(e.button===2) botaoDir=true; if(e.button===0||e.button===2){ if(e.button===0) maoH.on=true; if(!document.pointerLockElement) travar(); } });
 addEventListener('mouseup',e=>{ if(e.button===2) botaoDir=false; else maoH.on=false; }); addEventListener('mousemove',e=>{ const dx=clamp(e.movementX||0,-150,150), dy=clamp(e.movementY||0,-150,150); if(maoH.on) move(dx,dy); else gira(dx,dy); });
 const $=id=>document.getElementById(id);
 { const g=$('esp'), outra=g.cloneNode(true); outra.removeAttribute('id'); for(const [el,c] of [[g,'e'],[outra,'d']]){ el.setAttribute('class',c); el.style.transformOrigin='100px 100px'; el.style.transform='rotate('+(c==='e'?38:-38)+'deg)'; } g.after(outra); }
-if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches){ $('r').style.display=$('joy').style.display=$('ag').style.display=$('es').style.display=$('pg').style.display='flex'; $('info').textContent='Arraste a tela: câmera · esquerda: andar · segure R e arraste: espada'; }
+function modoCelular(){ dedo=true; solto(false); for(const i of ['r','joy','ag','es','pg','zona']) $(i).style.display='flex'; $('joy').style.display='block';
+  $('info').textContent='Esquerda: andar · direita: arraste para olhar · R + arrastar: espada · AGARRAR: inimigo ou beirada';
+  /* mais leve: sem as luzes das tochas e em resolução menor */
+  R.setPixelRatio(1); R.setSize(innerWidth,innerHeight); luzes.forEach(l=>l.visible=false); sol.shadow.mapSize.set(512,512); }
+if(dedo) modoCelular(); else addEventListener('touchstart',()=>{ if(!dedo) modoCelular(); },{passive:true});
 function toque(el,ini,mov,fim){ let id=null,x=0,y=0; el.addEventListener('pointerdown',e=>{ id=e.pointerId; x=e.clientX; y=e.clientY; el.setPointerCapture(id); ini(e); }); el.addEventListener('pointermove',e=>{ if(e.pointerId===id){ mov(e.clientX-x,e.clientY-y,e); x=e.clientX; y=e.clientY; } }); const f=e=>{ if(e.pointerId===id){ id=null; fim(); } }; el.addEventListener('pointerup',f); el.addEventListener('pointercancel',f); }
 toque(tela,e=>{},(dx,dy,e)=>{ if(e.pointerType!=='mouse') gira(dx*1.6,dy*1.6); },()=>{});
 toque($('pg'),()=>botaoAg=true,()=>{},()=>botaoAg=false);
 toque($('es'),()=>botaoE=true,()=>{},()=>botaoE=false);
 toque($('ag'),()=>botao=true,()=>{},()=>botao=false);
 toque($('r'),()=>maoH.on=true,(dx,dy)=>move(dx*1.4,dy*1.4),()=>maoH.on=false);
-const vaiJoy=e=>{ const r=$('joy').getBoundingClientRect(); joy.x=clamp((e.clientX-r.left-60)/45,-1,1); joy.z=clamp((e.clientY-r.top-60)/45,-1,1); };
-toque($('joy'),vaiJoy,(a,b,e)=>vaiJoy(e),()=>joy.x=joy.z=0);
+/* alavanca: nasce onde o dedão encostar no lado esquerdo e a bolinha acompanha */
+const alavanca=$('joy'), bola=alavanca.firstElementChild; let jx=0, jy=0;
+const vaiJoy=e=>{ let dx=e.clientX-jx, dy=e.clientY-jy; const n=Math.hypot(dx,dy), R0=55; if(n>R0){ jx+=dx*(1-R0/n); jy+=dy*(1-R0/n); dx*=R0/n; dy*=R0/n; poeJoy(); }
+  bola.style.transform='translate('+dx+'px,'+dy+'px)'; const f=clamp((Math.min(n,R0)-8)/34,0,1)/(Math.min(n,R0)||1); joy.x=dx*f; joy.z=dy*f; };
+const poeJoy=()=>{ alavanca.style.left=(jx-70)+'px'; alavanca.style.top=(jy-70)+'px'; alavanca.style.bottom='auto'; };
+const largaJoy=()=>{ joy.x=joy.z=0; bola.style.transform=''; alavanca.style.left=alavanca.style.top=alavanca.style.bottom=''; alavanca.classList.remove('on'); };
+toque($('zona'),e=>{ jx=e.clientX; jy=e.clientY; poeJoy(); alavanca.classList.add('on'); },(a,b,e)=>vaiJoy(e),largaJoy);
 
 /* ---------- partida ---------- */
 let abertura=0, eu,bot,t=0,ia={t:0,fase:0};
