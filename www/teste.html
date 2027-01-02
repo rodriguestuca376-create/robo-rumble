@@ -24,7 +24,7 @@ canvas{display:block}
 <path d="M62 134 Q66 146 84 142 L100 137 L116 142 Q134 146 138 134 Q142 152 118 152 L100 150 L82 152 Q58 152 62 134 Z" fill="url(#our)" stroke="#3a2606" stroke-width="1.5"/><circle cx="62" cy="135" r="4.5" fill="url(#our)"/><circle cx="138" cy="135" r="4.5" fill="url(#our)"/><path d="M100 136 L108 145 L100 155 L92 145 Z" fill="#a3121c" stroke="url(#our)" stroke-width="2"/>
 <rect x="94" y="153" width="12" height="36" rx="3" fill="#4a1c12" stroke="#1d0a05"/><path d="M94 158l12 6M94 166l12 6M94 174l12 6M94 182l12 6" stroke="#c8952f" stroke-width="1.8"/>
 <circle cx="100" cy="197" r="10" fill="url(#our)" stroke="#3a2606" stroke-width="1.5"/><circle cx="100" cy="197" r="4" fill="#a3121c"/></g>
-<circle id="brilho" cx="100" cy="72" r="26" fill="url(#faisca)"/></svg><b>Lute!</b></div><div class="b" id="mp">Mapa: Arena</div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar · segure E: agarrar, solte: arremessar · M: trocar de mapa<br>Corte rápido com a ponta da lâmina machuca mais</div>
+<circle id="brilho" cx="100" cy="72" r="26" fill="url(#faisca)"/></svg><b>Lute!</b></div><div class="b" id="mp">Mapa: Arena</div><div id="info">Mouse: câmera (preso na tela, Esc solta) · W A S D: andar · C ou Ctrl: agachar · botão esquerdo + arrastar: cortar · botão direito ou espaço: estocar · segure E ou Q: agarrar o inimigo ou a beirada · M: trocar de mapa<br>Corte rápido com a ponta da lâmina machuca mais</div>
 <div class="b" id="joy">ANDAR</div><div class="b" id="r">R</div><div class="b" id="ag">AGACHAR</div><div class="b" id="es">ESTOCAR</div><div class="b" id="pg">AGARRAR</div><div class="b" id="re">Recomeçar</div>
 <script src="three.min.js"></script>
 <script src="modelos/pers2.js"></script>
@@ -217,8 +217,7 @@ function mexe(b){
   o[1].matrixWorld.compose(pescoco,new THREE.Quaternion().setFromUnitVectors(cima,dc).multiply(qt),V(ESC,ESC,ESC));
   const fora=new Set();
   for(const [k,i,j] of MEMBROS){
-    const a=P[i].p, c=P[j].p, y=V().subVectors(a,c).normalize(), x=V().crossVectors(y,fr); if(x.lengthSq()<1e-4) x.copy(lado); x.normalize(); const z=V().crossVectors(x,y);
-    const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+    const a=P[i].p, c=P[j].p, y=V().subVectors(a,c).normalize(), q=new THREE.Quaternion().setFromUnitVectors(cima,y).multiply(qt);
     const pai=k%2?MEMBROS[k-3]:null, solto=cortado(b,i,j)||(pai&&cortado(b,pai[1],pai[2]));
     let comp=b.L.find(l=>l.i===i&&l.j===j).d, orig=.6;
     if(k===2) orig=v.foreL; else if(k===3) orig=v.maoL; else if(k===4) orig=v.foreR; else if(k===5) orig=v.maoR; else if(k===6) orig=v.shinL; else if(k===8) orig=v.shinR; else { comp+=.07; orig=.7+(k===7?v.legL[1]-v.shinL:v.legR[1]-v.shinR); }
@@ -290,13 +289,10 @@ function musculos(b,inp,t){
   const meio=V().addVectors(P.qd.p,P.pes.p).multiplyScalar(.5);
   b.tonto=(b.tonto||0)-DT; b.levanta=(b.levanta||0)-DT;
   if(b.borda||b.sobe>0){ b.pe=0; return; }
-  if(b.agarrado||b.tonto>0){ b.cx=meio.x; b.cz=meio.z; b.pe=0; if(b.tonto>0&&b.tonto<=DT) b.levanta=1.8; return; }
+  if(b.agarrado||b.tonto>0){ b.cx=meio.x; b.cz=meio.z; b.pe=0; if(b.tonto>0&&b.tonto<=DT&&b.vida&&!b.caido&&b.pernas&&solido(meio.x,meio.z)) b.sobe=.9; return; }
   const apoiado=solido(meio.x,meio.z,.15)&&(meio.y>.45||b.levanta>0&&meio.y>-.1);
   b.zonzo=Math.max(0,(b.zonzo||0)-DT*.9);
-  /* tronco muito longe de cima dos pés: perdeu o equilíbrio e vai ao chão */
-  const pes=V().addVectors(P.peE.p,P.peD.p).multiplyScalar(.5), fora=Math.hypot(P.pes.p.x-pes.x,P.pes.p.z-pes.z);
-  if(b.vida&&!b.caido&&apoiado&&b.pe>.6&&!(b.levanta>0)&&(b.ag||0)<.2&&fora>.55){ b.tonto=1.1; b.pe=0; return; }
-  const firme=1-Math.min(.75,b.zonzo);
+  const firme=1-Math.min(.35,b.zonzo);
   b.pe=b.vida&&b.pernas&&apoiado&&!b.caido?Math.min(firme,b.pe+DT*(b.levanta>0?.45:.8)):0;
   if(!b.vida||b.caido) return;
   const inc=.08*(b.ag||0); b.cx+=(meio.x-Math.sin(b.face)*inc-b.cx)*.08; b.cz+=(meio.z-Math.cos(b.face)*inc-b.cz)*.08;   /* empurrão move o boneco */
@@ -304,7 +300,7 @@ function musculos(b,inp,t){
   b.cx+=inp.x*1.7*DT*f*(1-.5*(b.ag||0)); b.cz+=inp.z*1.7*DT*f*(1-.5*(b.ag||0)); b.passo=(b.passo||0)+anda*DT*8;
   b.ag=(b.ag||0)+((inp.agacha?1:0)-(b.ag||0))*.07; const ag=b.ag;
   for(const k in POSE){
-    let v=V(...POSE[k]), forca=k==='qd'?.05:k==='pes'?.032:k==='cab'?.018:(k[0]==='o'?.024:.017);
+    let v=V(...POSE[k]), forca=k==='qd'?.07:k==='pes'?.055:k==='cab'?.04:(k[0]==='o'?.04:.022);
     if(k==='maD'||k==='coD'){ if(!b.bracoD) continue; const alvo=b.mao; v=k==='maD'?alvo.clone():V(-.23,1.45,0).lerp(alvo,.5).add(V(-.12,-.12,-.02)); forca=b.estoca?.07:.035; }
     if((k==='maE'||k==='coE')&&!b.bracoE) continue;
     if(k.startsWith('pe')||k.startsWith('jo')){ const fase=b.passo+(k.endsWith('E')?0:Math.PI), amp=Math.min(1,anda); const lev=Math.max(0,Math.cos(fase));
@@ -317,11 +313,23 @@ function musculos(b,inp,t){
     puxa(P.pon,P.maD.p.clone().add(V(dir.x*Math.cos(b.face)+dir.z*Math.sin(b.face),dir.y,-dir.x*Math.sin(b.face)+dir.z*Math.cos(b.face))),b.estoca?.09:.014); }
 }
 function integra(b){
-  for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.988:(b.vida&&!b.caido&&b.pe>.5?.968:.992);
-    const vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort; q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(k!=='pon'?1-.7*Math.min(1,b.pe*1.2):1); q.p.z+=vz; }
+  for(const k in b.P){ const q=b.P[k], amort=k==='pon'?.985:(b.vida&&!b.caido?.955:.99);
+    const vx=(q.p.x-q.o.x)*amort, vy=(q.p.y-q.o.y)*amort, vz=(q.p.z-q.o.z)*amort; q.o.copy(q.p); q.p.x+=vx; q.p.y+=vy-9.8*DT*DT*(b.pe>.5&&k!=='pon'?.25:1); q.p.z+=vz; }
 }
+function juntas(b){
+  const P=b.P, fr=V().crossVectors(V().subVectors(P.omE.p,P.omD.p),V().subVectors(P.pes.p,P.qd.p)).normalize();
+  for(const l of ['E','D']){
+    if(!solta(b,'pe'+l)){ const j=P['jo'+l].p, d=j.clone().sub(P['qu'+l].p.clone().add(P['pe'+l].p).multiplyScalar(.5)).dot(fr);
+      if(d<0){ j.addScaledVector(fr,-d*.15); P['qu'+l].p.addScaledVector(fr,d*.04); P['pe'+l].p.addScaledVector(fr,d*.04); }
+      minimo(P['qu'+l].p,P['pe'+l].p,.38); }
+    if(!solta(b,'ma'+l)) minimo(P['om'+l].p,P['ma'+l].p,.2);
+  }
+  minimo(P.cab.p,P.qd.p,.66);
+}
+function minimo(a,c,m){ const d=V().subVectors(c,a), n=d.length(); if(n<m&&n>1e-4){ d.multiplyScalar((m-n)/n*.25); a.sub(d); c.add(d); } }
 function prende(b){
   for(const l of b.L){ if(!l.on) continue; const d=V().subVectors(l.b.p,l.a.p), n=d.length()||1e-4, f=(n-l.d)/n, wa=1/l.a.m, wb=1/l.b.m; l.a.p.addScaledVector(d,f*wa/(wa+wb)); l.b.p.addScaledVector(d,-f*wb/(wa+wb)); }
+  juntas(b);
   for(const k in b.P){ const q=b.P[k]; if(q.p.y<q.r&&q.o.y>-.3&&solido(q.p.x,q.p.z,.1)){ q.p.y=q.r; q.o.x+=(q.p.x-q.o.x)*.25; q.o.z+=(q.p.z-q.o.z)*.25; }
     const lx=mapa?LADO:8.4, lz=mapa?LADO:FIM+1; q.p.x=clamp(q.p.x,-lx,lx); q.p.z=clamp(q.p.z,-lz,lz); }
   if(b.borda){ const m=b.P.maE; m.p.copy(b.borda); m.o.copy(b.borda); }
@@ -337,7 +345,7 @@ let aviso='', avisoT=0; const fala=(t,s=1.3)=>{ aviso=t; avisoT=s; };
 function corta(b,i,j){ const l=b.L.find(l=>l.i===i&&l.j===j); if(l&&l.on){ l.on=false; jatos.push({b,i,j,t:5}); sangue(b.P[i].p,30); } }
 function fere(v,i,j,onde,vel){
   const parte=parteDe(i,j), de=v===eu?bot:eu, golpe=V().subVectors(de.P.pon.p,de.P.pon.o);
-  if(golpe.lengthSq()>1e-8){ golpe.setLength(Math.min(.085,.012*vel)); for(const [k,f] of [[i,1],[j,1],['pes',.6],['cab',.4]]) v.P[k].o.sub(golpe.clone().multiplyScalar(f)); }
+  if(golpe.lengthSq()>1e-8){ golpe.setLength(Math.min(.045,.007*vel)); for(const [k,f] of [[i,1],[j,1],['pes',.6],['cab',.4]]) v.P[k].o.sub(golpe.clone().multiplyScalar(f)); }
   v.zonzo=(v.zonzo||0)+(parte==='cabeca'?.8:parte==='tronco'?.5:.3);
   if(v.arm[parte]>0){ v.arm[parte]-=1; som(900,.18,'square',.1); fala(v.arm[parte]?'Armadura!':'Armadura quebrada!',.8); return; }
   const n=vel>6.5?2:1; v.fer[parte]+=n; const quem=v===eu?bot:eu; sangue(onde,8+n*8,V().subVectors(quem.P.pon.p,quem.P.pon.o)); quem.obj.userData.fio.color.lerp(new THREE.Color(0x5a0505),.35*n); som(140,.2,'sawtooth',.15);
@@ -379,24 +387,29 @@ function laminas(a,v){
 function afasta(a,b){ for(const i of ['qd','pes','cab','quE','quD']) for(const j of ['qd','pes','cab','quE','quD']){ const d=V().subVectors(b.P[j].p,a.P[i].p), n=d.length(); if(n<.3&&n>1e-4){ d.multiplyScalar((.3-n)/n*.25); a.P[i].p.sub(d); b.P[j].p.add(d); } } }
 
 /* ---------- pendurado na beirada ---------- */
-function beira(b,sobe){
+function beira(b,sobe,quer){
   b.cansa=(b.cansa||0)-DT;
   const q=b.P.pes.p;
   if(!b.borda){
     if(b.sobe>0) return;
-    if(b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.45&&q.y>-1.4&&!solido(q.x,q.z,.05)){ const e=beirada(q); if(Math.hypot(q.x-e.x,q.z-e.z)<1){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala('Segurou na beirada! Aperte W para subir',2); } }
+    if(b.humano&&b.vida&&q.y<.7&&q.y>-2.5&&!solido(q.x,q.z,.05)&&!quer&&b.cansa<=0){ fala('Aperte E ou Q para segurar!',.3); }
+    if(quer&&b.vida&&!b.caido&&b.bracoE&&!b.agarrado&&b.cansa<=0&&q.y<.7&&q.y>-2.8&&!solido(q.x,q.z,.05)){ const e=beirada(q); if(Math.hypot(q.x-e.x,q.z-e.z)<1.3){ b.borda=e; b.preso=0; b.tonto=0; som(160,.15,'triangle',.12); if(b.humano) fala('Segurando! Não solte e aperte W para subir',2); } }
     return; }
   b.preso+=DT;
   /* o corpo escorrega para o lado do vazio e fica balançando */
   { const vao=mapa?V(POCO.x-b.borda.x,0,POCO.z-b.borda.z).normalize():V(Math.sign(b.borda.x),0,0);
     for(const [n,y,f] of [['pes',-.5,.05],['qd',-1,.03]]) puxa(b.P[n],b.borda.clone().addScaledVector(vao,.3).setY(y),f); }
-  const solta=()=>{ b.borda=null; b.cansa=2; };
-  if(!b.vida||b.caido||!b.bracoE||b.preso>6) return solta();
+  const solta=()=>{ b.borda=null; b.cansa=quer?2:.15; };
+  if(!b.vida||b.caido||!b.bracoE||b.preso>6||!quer) return solta();
   if(sobe&&b.preso>.7){ const dentro=V(b.borda.x,0,b.borda.z), fora=mapa?V(b.borda.x-POCO.x,0,b.borda.z-POCO.z).normalize():V(-Math.sign(b.borda.x),0,0); dentro.addScaledVector(fora,.65); solta(); b.sobe=.9; b.cx=dentro.x; b.cz=dentro.z; }
 }
-/* puxa o corpo inteiro para cima da beirada */
+/* ponto que faz parte de um membro arrancado não volta para o corpo */
+const CADEIA={maE:['coE','omE'],coE:['omE'],maD:['coD','omD'],coD:['omD'],peE:['joE','quE'],joE:['quE'],peD:['joD','quD'],joD:['quD']};
+function solta(b,n){ let f=n; for(const p of CADEIA[n]||[]){ if(!b.L.find(l=>l.i===p&&l.j===f).on) return true; f=p; } return false; }
+/* puxa o corpo inteiro para cima da beirada, ou o levanta do chão */
 function subindo(b){ if(!(b.sobe>0)) return; b.sobe-=DT; const k=b.sobe<=DT?1:.06;
-  for(const n in POSE){ const q=b.P[n], a=b.mundo(V(...POSE[n])); q.p.lerp(a,k); q.o.copy(q.p); }
+  for(const n in POSE){ if(solta(b,n)) continue; const q=b.P[n], a=b.mundo(V(...POSE[n])); q.p.lerp(a,k); q.o.copy(q.p); }
+  if(!b.bracoD) return;
   const h=b.P.maD.p; b.P.pon.p.set(h.x+Math.sin(b.face)*.5,h.y+.9,h.z+Math.cos(b.face)*.5); b.P.pon.o.copy(b.P.pon.p); b.pe=1; }
 
 /* ---------- agarrar e arremessar ---------- */
@@ -412,7 +425,7 @@ function agarrao(a,v,quer){
     a.agarra=null; v.agarrado=false; a.espera=.6; a.soltar=true;
     if(pode&&!escapa){ /* joga para onde você está olhando */
       for(const k in v.P){ if(k==='pon') continue; const q=v.P[k]; q.o.set(q.p.x-sf*6.5*DT,q.p.y-4*DT,q.p.z-cf*6.5*DT); }
-      v.tonto=1.4; som(120,.3,'sawtooth',.12); fala('Arremessou!',1); }
+      v.tonto=1.4; v.vai=Math.random()<.35; som(120,.3,'sawtooth',.12); fala('Arremessou!',1); }
     else { v.tonto=.2; if(escapa) fala('Ele escapou!',1); }
     return; }
   /* levanta o inimigo na frente do corpo */
@@ -483,12 +496,13 @@ function passo(){
   { const x=meu.x, z=meu.z; meu.x=x*Math.cos(yaw)+z*Math.sin(yaw); meu.z=-x*Math.sin(yaw)+z*Math.cos(yaw); }
   for(const [a,alvo,vel] of [[eu,yaw+Math.PI,.09],[bot,Math.atan2(eu.cx-bot.cx,eu.cz-bot.cz),.05]]) a.face+=Math.atan2(Math.sin(alvo-a.face),Math.cos(alvo-a.face))*(a.vida&&!a.caido?vel:0);
   for(const [b,inp] of [[eu,meu],[bot,dele]]){ integra(b); musculos(b,inp,t); b.imune-=DT; }
-  beira(eu,k('KeyW')||joy.z<-.5); beira(bot,bot.preso>1.8);
+  const segura=!!(k('KeyE')||k('KeyQ')||botaoAg);
+  beira(eu,k('KeyW')||joy.z<-.5,segura); beira(bot,bot.preso>1.8,!!bot.borda||bot.vai!==false);
   for(let i=0;i<8;i++){ prende(eu); prende(bot); }
   subindo(eu); subindo(bot);
-  agarrao(eu,bot,!!(k('KeyE')||k('KeyF')||botaoAg));
+  agarrao(eu,bot,!!(k('KeyE')||k('KeyQ')||botaoAg));
   laminas(eu,bot); if(!bot.agarrado&&!(bot.tonto>0)&&!bot.borda&&!(bot.sobe>0)) laminas(bot,eu); if(!eu.agarra) afasta(eu,bot);
-  for(const b of [eu,bot]){ if(b.vida&&b.P.qd.p.y<-2){ b.vida=0; b.borda=null; fala('Caiu na lava!'); som(90,.6,'sawtooth',.2); } }
+  for(const b of [eu,bot]){ if(b.vida&&b.P.qd.p.y<-3.5){ b.vida=0; b.borda=null; fala('Caiu na lava!'); som(90,.6,'sawtooth',.2); } }
 }
 function desenha(){
   for(const b of [eu,bot]){ const P=b.P;
